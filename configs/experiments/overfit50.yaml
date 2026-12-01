@@ -1,0 +1,23 @@
+# Sanity check before any long run: a correct model + data pipeline must memorise 50 images.
+# Use with `dtvd.data.subset --overfit`. Expect mAP50 to approach 1.0 (it rises steadily on CPU).
+# If it plateaus low: wrong labels, frozen params, broken module or LR problem.
+epochs: 150
+imgsz: 416
+batch: 10
+device: auto
+amp: false
+mosaic: 0.0
+fliplr: 0.0
+scale: 0.0
+translate: 0.0
+hsv_h: 0.0
+hsv_s: 0.0
+hsv_v: 0.0
+erasing: 0.0
+close_mosaic: 0
+warmup_epochs: 0
+lr0: 0.01
+patience: 0
+seed: 0
+deterministic: true
+plots: false

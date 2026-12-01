@@ -156,6 +156,7 @@ src/dtvd/report.py     comparison tables
 notebooks/             Kaggle / Colab training notebook
 scripts/               smoke test, benchmark runner
 docs/EXPERIMENTS.md    research plan, ablations, thesis tables, timeline
+docs/DEVELOPMENT.md      developer notes (setup, checks, pitfalls); PLAN.md = task list
 tests/                 unit tests (SSD scan vs recurrence, identity-at-init, LoRA merge, converters, ...)
 ```
 

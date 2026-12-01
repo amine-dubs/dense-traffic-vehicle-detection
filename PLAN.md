@@ -39,7 +39,7 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 - [ ] directions, d_state, insertion point sensitivity
 - [ ] p2 variant, yolo11n-hybrid
 - [ ] PEFT: full vs freeze_backbone vs LoRA r4/8/16
-- [ ] Speed up the SS2D CPU path (latency overhead ≫ FLOPs overhead today)
+- [x] Speed up the SS2D CPU path: hybrid overhead +64 % → +24 % (paired, CPU-4); SS2D +17 % → +9 %
 
 ## Phase 4: Deployment + robustness (E4–E6)
 - [ ] INT8 mixed vs full, FP16 GPU: AP / size / latency
@@ -53,4 +53,6 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 - [ ] Slides + demo video
 
 ## Log
+- 2026-12-01: SS2D optimised (matmul SSD, batched directions, head_dim 64 / chunk 32, pooled P3 scan,
+  delta/gate fast paths). Changes SS2D defaults -> applies to models trained from now on.
 - 2026-12-01: scaffold pushed; CPU smoke test passes end to end; VisDrone-val conversion verified visually.

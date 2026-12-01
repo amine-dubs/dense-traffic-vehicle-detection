@@ -3,7 +3,7 @@
 from .attention import LinearAttention2D
 from .channel import CBAM, ECA, SE, GCBlock
 from .common import LayerNorm2d
-from .ssm import SS2D, ssd_scan, ssd_scan_reference
+from .ssm import SS2D, ssd_scan, ssd_scan_bhlp, ssd_scan_reference
 
 #: name -> class, used by the YAML model specs in configs/models/
 MODULES = {
@@ -25,5 +25,6 @@ __all__ = [
     "SS2D",
     "LayerNorm2d",
     "ssd_scan",
+    "ssd_scan_bhlp",
     "ssd_scan_reference",
 ]

@@ -56,4 +56,9 @@ black -l 120 src tests
 - `LayerNorm2d` removes a constant shift across channels. Tests that perturb one pixel must use a random vector.
 - SSM / attention math runs in FP32 inside `no_autocast` (exp/cumsum/division). Keep it that way.
 - LoRA lives after BN, before the activation (`ConvLoRA`). This is what makes `merge_lora` exact after BN fusion.
+- Latency on shared/cloud CPUs drifts ±10-20 % between runs. Compare variants with `dtvd.eval.overhead`
+  (paired) or `dtvd.eval.profile --repeats 3`, never with two separate single runs.
+- Inserted blocks expose `delta(x)` (residual blocks) or `gate(x)` (channel gates) so `InsertedBlock` avoids
+  extra full-resolution passes. New modules should provide one of them (a test checks equivalence).
+- SS2D defaults (`head_dim=64`, `chunk=32`) and `downsample: 2` on P3 were chosen by CPU benchmarks.
 - Ultralytics is AGPL-3.0. A commercial product needs an Enterprise licence or an AGPL release.

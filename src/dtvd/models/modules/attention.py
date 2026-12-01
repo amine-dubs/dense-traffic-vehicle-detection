@@ -39,7 +39,8 @@ class LinearAttention2D(nn.Module):
                 nn.Conv2d(hidden, c, 1),
             )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def delta(self, x: torch.Tensor) -> torch.Tensor:
+        """Residual branch: forward(x) = x + delta(x)."""
         b, _, h, w = x.shape
         n = h * w
         qkv = self.qkv_dw(self.qkv(self.norm1(x)))
@@ -50,8 +51,10 @@ class LinearAttention2D(nn.Module):
             num = kv.transpose(-1, -2) @ q  # (B, heads, d_v, N)
             den = k.sum(-1, keepdim=True).transpose(-1, -2) @ q  # (B, heads, 1, N)
             out = num / (den + self.eps)
-        out = out.to(x.dtype).reshape(b, self.inner, h, w)
-        x = x + self.proj(out)
+        d = self.proj(out.to(x.dtype).reshape(b, self.inner, h, w))
         if self.ffn is not None:
-            x = x + self.ffn(self.norm2(x))
-        return x
+            d = d + self.ffn(self.norm2(x + d))
+        return d
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x + self.delta(x)

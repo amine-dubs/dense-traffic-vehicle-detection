@@ -170,6 +170,7 @@ def main():
     ap.add_argument("--device", default="auto")
     ap.add_argument("--runs", type=int, default=50)
     ap.add_argument("--warmup", type=int, default=10)
+    ap.add_argument("--repeats", type=int, default=3, help="round-robin repeats per model (median reported)")
     ap.add_argument("--threads", type=int, help="CPU threads (edge-device emulation)")
     ap.add_argument("--half", action="store_true", help="FP16 (GPU only)")
     ap.add_argument("--nc", type=int, default=7, help="classes for spec yamls (head size)")
@@ -184,37 +185,35 @@ def main():
         print("@@" + json.dumps(profile_one(a.models[0], **kw)))
         return
 
+    # one fresh process per (model, repeat) -> clean memory measurement. Models are measured round-robin and the
+    # median over --repeats is reported, which cancels most of the drift / noise of shared or cloud machines.
+    results = {m: [] for m in a.models}
+    for _ in range(a.repeats):
+        for m in a.models:
+            cmd = [sys.executable, "-m", "dtvd.eval.profile", m, "--_child", "--imgsz", str(a.imgsz)]
+            cmd += ["--device", a.device, "--runs", str(a.runs), "--warmup", str(a.warmup), "--nc", str(a.nc)]
+            cmd += (["--threads", str(a.threads)] if a.threads else []) + (["--half"] if a.half else [])
+            out = subprocess.run(cmd, capture_output=True, text=True)
+            line = [x for x in out.stdout.splitlines() if x.startswith("@@")]
+            if not line:
+                print(f"[profile] {m} failed:\n{out.stderr[-2000:]}")
+                continue
+            results[m].append(json.loads(line[0][2:]))
     rows = []
-    for m in a.models:  # one fresh process per model -> clean memory measurement
-        cmd = [
-            sys.executable,
-            "-m",
-            "dtvd.eval.profile",
-            m,
-            "--_child",
-            "--imgsz",
-            str(a.imgsz),
-            "--device",
-            a.device,
-            "--runs",
-            str(a.runs),
-            "--warmup",
-            str(a.warmup),
-            "--nc",
-            str(a.nc),
-        ]
-        cmd += (["--threads", str(a.threads)] if a.threads else []) + (["--half"] if a.half else [])
-        out = subprocess.run(cmd, capture_output=True, text=True)
-        line = [x for x in out.stdout.splitlines() if x.startswith("@@")]
-        if not line:
-            print(f"[profile] {m} failed:\n{out.stderr[-2000:]}")
+    for rs in results.values():
+        if not rs:
             continue
-        r = json.loads(line[0][2:])
+        r = dict(rs[0])
+        for key in ("latency_ms", "latency_p50_ms", "latency_p90_ms", "peak_mem_MB"):
+            r[key] = round(float(np.median([x[key] for x in rs])), 2)
+        r["FPS"] = round(1000 / r["latency_ms"], 1)
+        r["latency_spread_ms"] = round(float(np.ptp([x["latency_ms"] for x in rs])), 2)
+        r["repeats"] = len(rs)
         rows.append(r)
         print(
             f"{r['model']:28s} {r['backend']:18s} params={r.get('params_M', '-')}M GFLOPs={r.get('GFLOPs', '-')} "
-            f"(+{r.get('inserted_GFLOPs', '-')} inserted) {r['latency_ms']:.1f} ms  {r['FPS']} FPS  "
-            f"mem={r['peak_mem_MB']} MB  size={r['weights_MB']} MB"
+            f"(+{r.get('inserted_GFLOPs', '-')} inserted) {r['latency_ms']:.1f} ms (spread {r['latency_spread_ms']}) "
+            f"{r['FPS']} FPS  mem={r['peak_mem_MB']} MB  size={r['weights_MB']} MB"
         )
     if a.out and rows:
         import pandas as pd

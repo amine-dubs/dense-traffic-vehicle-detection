@@ -66,12 +66,16 @@ PEFT modes (`dtvd.models.peft`): `none`, `freeze_backbone`, or `lora`. LoRA for 
 | `yolov8n-p2-hybrid` | extra stride-4 head for tiny vehicles |
 | `yolo11n-hybrid` | hybrid modules on YOLO11n |
 
-Reference cost at 640×640, 7 classes, measured with `dtvd.eval.profile` (CPU, 4 threads, PyTorch FP32):
+Reference cost at 640×640, 7 classes. Params and GFLOPs come from `dtvd.eval.profile`. The latency overhead
+was measured with `dtvd.eval.overhead` (paired, CPU, 4 threads, PyTorch FP32) against yolov8n at ≈73 ms per image:
 
-| Model | Params (M) | GFLOPs |
-|---|---|---|
-| yolov8n | 3.13 | 8.65 |
-| yolov8n-hybrid | 3.44 | 9.38 |
+| Model | Params (M) | GFLOPs | CPU latency overhead |
+|---|---|---|---|
+| yolov8n | 3.13 | 8.65 | — |
+| yolov8n-gc | 3.18 | 8.65 | +2 % |
+| yolov8n-ssm | 3.37 | 8.90 | +9 % |
+| yolov8n-linattn | 3.42 | 9.16 | +18 % |
+| yolov8n-hybrid | 3.43 | 8.99 | +24 % (was +64 % before the SS2D CPU optimisation) |
 
 ---
 
@@ -125,7 +129,9 @@ python -m dtvd.train --model configs/models/yolov8n-hybrid.yaml --data data/proc
 python -m dtvd.eval.coco --model runs/visdrone/yolov8n-hybrid/weights/best.pt --data data/processed/visdrone/data.yaml
 
 # efficiency: params, GFLOPs (incl. SSM/attention matmuls), latency/FPS, memory, edge emulation
-python -m dtvd.eval.profile configs/models/yolov8n.yaml configs/models/yolov8n-hybrid.yaml --threads 4
+python -m dtvd.eval.profile configs/models/yolov8n.yaml configs/models/yolov8n-hybrid.yaml --threads 4 --repeats 3
+# latency overhead of variants vs a baseline, paired in one process (robust on noisy machines)
+python -m dtvd.eval.overhead configs/models/yolov8n.yaml configs/models/yolov8n-hybrid.yaml --threads 4
 
 # robustness: synthetic rain/fog/night × severities + real adverse subsets -> mPC, rPC
 python -m dtvd.eval.robustness --models runs/visdrone/*/weights/best.pt --data data/processed/visdrone/data.yaml \

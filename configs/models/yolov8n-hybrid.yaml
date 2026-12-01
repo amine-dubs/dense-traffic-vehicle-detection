@@ -1,0 +1,16 @@
+# Proposed hybrid detector (v1):
+#   * SS2D (4-direction selective scan) after the backbone  -> long-range dependencies / occlusion
+#   * SS2D (2-direction) on the P3 detection input           -> global context for small vehicles, O(N)
+#   * GCBlock on every detection input                      -> context-aware channel recalibration
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}
+  - module: SS2D
+    after: p3
+    args: {d_state: 16, expand: 1.0, directions: 2}
+  - module: GCBlock
+    after: neck_outputs
+    args: {ratio: 0.25}

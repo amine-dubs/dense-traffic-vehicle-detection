@@ -1,0 +1,21 @@
+# Proposed hybrid detector + parameter-efficient fine-tuning:
+# all COCO-pretrained weights frozen; LoRA adapters on the neck convs, inserted modules and the
+# Detect head train. Merge adapters for deployment with `python -m dtvd.export --merge-lora`.
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}
+  - module: SS2D
+    after: p3
+    args: {d_state: 16, expand: 1.0, directions: 2}
+  - module: GCBlock
+    after: neck_outputs
+    args: {ratio: 0.25}
+peft:
+  mode: lora
+  rank: 8
+  alpha: 16
+  layers: neck
+  train_head: last   # only final box/class prediction convs

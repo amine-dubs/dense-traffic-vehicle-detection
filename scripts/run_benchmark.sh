@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Train + evaluate a list of model specs on one dataset and build the comparison table.
+#
+#   scripts/run_benchmark.sh <data.yaml> <experiment.yaml> <model-spec> [<model-spec> ...]
+#   scripts/run_benchmark.sh data/processed/visdrone/data.yaml configs/experiments/gpu_t4.yaml \
+#       yolov8n yolov8n-eca yolov8n-gc yolov8n-linattn yolov8n-ssm yolov8n-hybrid yolo11n
+#
+# Already-trained models (runs/<dataset>/<model>/weights/best.pt exists) are skipped, so the script
+# can be re-run in a new Kaggle/Colab session to continue where the last one stopped.
+# Environment: IMGSZ (640), THREADS (CPU threads for edge-emulation profiling, 4), SEVERITIES ("1 3 5").
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DATA=$1; EXP=$2; shift 2
+DS=$(basename "$(dirname "$DATA")")
+IMGSZ=${IMGSZ:-640}; THREADS=${THREADS:-4}; SEVERITIES=${SEVERITIES:-"1 3 5"}
+RUNS=runs/$DS; OUT=results/$DS; mkdir -p "$OUT"
+
+W=()
+for M in "$@"; do
+    SPEC=configs/models/$M.yaml
+    BEST=$RUNS/$M/weights/best.pt
+    if [ ! -f "$BEST" ]; then
+        if [ -f "$RUNS/$M/weights/last.pt" ]; then
+            python -m dtvd.train --resume "$RUNS/$M/weights/last.pt"
+        else
+            python -m dtvd.train --model "$SPEC" --data "$DATA" --exp "$EXP" --set name=$M project=$RUNS exist_ok=True
+        fi
+    fi
+    [ -f "$OUT/${M}_coco.json" ] || python -m dtvd.eval.coco --model "$BEST" --data "$DATA" --imgsz $IMGSZ --out "$OUT/${M}_coco.json"
+    W+=("$BEST")
+done
+
+python -m dtvd.eval.profile "${W[@]}" --imgsz $IMGSZ --out "$OUT/profile_gpu.csv" || true          # GPU if present
+python -m dtvd.eval.profile "${W[@]}" --imgsz $IMGSZ --device cpu --threads $THREADS --out "$OUT/profile_cpu${THREADS}.csv"
+python -m dtvd.eval.robustness --models "${W[@]}" --data "$DATA" --severities $SEVERITIES --imgsz $IMGSZ \
+    --out "$OUT/robustness.csv"
+python -m dtvd.report --results "$OUT" --runs "$RUNS"

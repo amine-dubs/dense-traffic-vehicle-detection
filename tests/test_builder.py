@@ -1,0 +1,85 @@
+import io
+from copy import deepcopy
+
+import pytest
+import torch
+from ultralytics.nn.tasks import DetectionModel
+
+from dtvd.models.builder import apply_inserts, build_hybrid, layer_info
+from dtvd.models.peft import ConvLoRA, apply_freeze, apply_lora, merge_lora
+
+INSERTS = [
+    {"module": "SS2D", "after": "backbone_end", "args": {"directions": 4}},
+    {"module": "LinearAttention2D", "after": "p3"},
+    {"module": "GCBlock", "after": "neck_outputs"},
+    {"module": "ECA", "after": [4]},
+]
+
+
+@pytest.fixture(scope="module")
+def base():
+    return DetectionModel("yolov8n.yaml", nc=5, verbose=False).eval()
+
+
+def test_symbolic_layers(base):
+    g = layer_info(base)["groups"]
+    assert g["backbone_end"] == [9] and g["neck_outputs"] == [15, 18, 21]
+    assert g["p3"] == [15] and g["p5"] == [21]
+
+
+def test_hybrid_equals_base_at_init(base):
+    m = deepcopy(base)
+    log = apply_inserts(m, INSERTS)
+    assert len(log) == 6
+    x = torch.rand(1, 3, 160, 160)
+    with torch.no_grad():
+        torch.testing.assert_close(m(x)[0], base(x)[0])
+
+
+def test_hybrid_pickle_roundtrip(base):
+    m = deepcopy(base)
+    apply_inserts(m, INSERTS)
+    for n, p in m.named_parameters():
+        if n.endswith("gamma"):
+            p.data.fill_(0.5)
+    buf = io.BytesIO()
+    torch.save(m, buf)
+    buf.seek(0)
+    m2 = torch.load(buf, weights_only=False)
+    x = torch.rand(1, 3, 160, 160)
+    with torch.no_grad():
+        torch.testing.assert_close(m(x)[0], m2(x)[0])
+        assert not torch.allclose(m(x)[0], base(x)[0])
+
+
+def test_lora_merge_is_exact(base):
+    m = deepcopy(base)
+    apply_lora(m, {"mode": "lora", "rank": 4, "layers": "all"})
+    assert sum(isinstance(x, ConvLoRA) for x in m.modules()) > 10
+    for x in m.modules():
+        if isinstance(x, ConvLoRA):
+            torch.nn.init.normal_(x.lora_up.weight, std=0.02)
+    m.eval()
+    x = torch.rand(1, 3, 160, 160)
+    with torch.no_grad():
+        y = m(x)[0]
+        assert merge_lora(m) > 10
+        torch.testing.assert_close(m(x)[0], y, rtol=1e-4, atol=1e-4)
+    assert not any("lora" in n for n, _ in m.named_parameters())
+
+
+def test_peft_freezing(base):
+    m = deepcopy(base)
+    apply_inserts(m, INSERTS[:1])
+    apply_lora(m, {"mode": "lora", "layers": "neck"})
+    tr, tot = apply_freeze(m, {"mode": "lora", "train_head": "last"})
+    assert 0 < tr < 0.25 * tot
+    names = [n for n, p in m.named_parameters() if p.requires_grad]
+    assert all(("lora_" in n) or (".dtvd_post." in n) or n.startswith("model.22.") for n in names)
+    assert not any(".dfl" in n for n in names)
+
+
+def test_build_hybrid_from_dict_spec():
+    m, spec = build_hybrid({"base": "yolov8n.yaml", "inserts": INSERTS[:2]}, nc=3, verbose=False)
+    assert m.dtvd_spec["inserts"] == INSERTS[:2]
+    assert m.eval()(torch.rand(1, 3, 128, 128))[0].shape[1] == 4 + 3

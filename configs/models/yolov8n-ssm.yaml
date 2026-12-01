@@ -1,0 +1,8 @@
+# Ablation: 2-D selective state space model (Mamba-2 SSD core, 4-direction cross scan)
+# at the end of the backbone (stride 32 -> 20x20 tokens at 640 px, cheap global context).
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}

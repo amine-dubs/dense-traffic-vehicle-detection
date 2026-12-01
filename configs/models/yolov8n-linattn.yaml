@@ -1,0 +1,8 @@
+# Ablation: efficient (linear, O(N)) attention for global context at the end of the backbone
+# and on the high-resolution P3 map (small vehicles).
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: LinearAttention2D
+    after: [backbone_end, p3]
+    args: {head_dim: 32, ffn_ratio: 0}

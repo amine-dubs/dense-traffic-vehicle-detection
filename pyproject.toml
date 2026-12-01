@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dtvd"
+version = "0.1.0"
+description = "Hybrid lightweight detectors (YOLO + SSM / efficient attention / channel context) for real-time vehicle detection in dense urban traffic"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "torch>=2.1",
+    "torchvision",
+    "ultralytics>=8.3.0",
+    "numpy",
+    "opencv-python",
+    "pillow",
+    "pyyaml",
+    "pandas",
+    "psutil",
+    "pycocotools",
+    "tqdm",
+    "tabulate",
+]
+
+[project.optional-dependencies]
+deploy = ["onnx>=1.15", "onnxruntime>=1.17", "onnxslim"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

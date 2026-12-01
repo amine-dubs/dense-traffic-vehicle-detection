@@ -1,0 +1,6 @@
+# Ablation: channel recalibration only (ECA, ~3 params per insertion) on the three detection inputs.
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: ECA
+    after: neck_outputs

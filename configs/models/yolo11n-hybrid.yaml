@@ -1,0 +1,10 @@
+# Hybrid modules on top of YOLO11n (which keeps its own C2PSA attention).
+base: yolo11n.yaml
+pretrained: yolo11n.pt
+inserts:
+  - module: SS2D
+    after: p3
+    args: {d_state: 16, expand: 1.0, directions: 2}
+  - module: GCBlock
+    after: neck_outputs
+    args: {ratio: 0.25}

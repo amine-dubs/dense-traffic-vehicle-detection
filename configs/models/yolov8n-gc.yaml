@@ -1,0 +1,7 @@
+# Ablation: context-aware channel module (Global Context block) on the three detection inputs.
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: GCBlock
+    after: neck_outputs
+    args: {ratio: 0.25}

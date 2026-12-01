@@ -1,0 +1,17 @@
+# Free cloud GPU (Kaggle T4/P100, Colab T4: ~15 GB). Kaggle sessions stop after 12 h -> `time` caps the run
+# so it finishes cleanly (Ultralytics adapts the LR schedule); resume with --resume .../last.pt if needed.
+epochs: 100
+time: 10.5          # hours; remove on a dedicated GPU
+imgsz: 640
+batch: 32           # use -1 for auto-batch
+device: auto
+amp: true
+workers: 4
+cache: false        # 'ram' speeds up VisDrone on Kaggle (30 GB RAM) but not on Colab free
+close_mosaic: 10
+cos_lr: true
+patience: 30
+seed: 0
+deterministic: true
+save_period: 5      # extra checkpoints so a cut session loses little work
+plots: true

@@ -156,6 +156,7 @@ src/dtvd/report.py     comparison tables
 notebooks/             Kaggle / Colab training notebook
 scripts/               smoke test, benchmark runner
 docs/EXPERIMENTS.md    research plan, ablations, thesis tables, timeline
+AGENTS.md, PLAN.md     context + task list for AI coding agents (Claude Code, Antigravity, opencode)
 tests/                 unit tests (SSD scan vs recurrence, identity-at-init, LoRA merge, converters, ...)
 ```
 

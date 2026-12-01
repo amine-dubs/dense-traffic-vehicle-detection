@@ -1,5 +1,6 @@
 # Sanity check before any long run: a correct model + data pipeline must memorise 50 images.
-# Use with `dtvd.data.subset --overfit`. Expect mAP50 to approach 1.0 (it rises steadily on CPU).
+# Use with `dtvd.data.subset --overfit`. mAP50 must rise steadily (VisDrone at 416 px: ~0.65 after 114 epochs
+# for yolov8n-hybrid on CPU - tiny vehicles shrink to a few pixels; use imgsz 640+ to get closer to 1.0).
 # If it plateaus low: wrong labels, frozen params, broken module or LR problem.
 epochs: 150
 imgsz: 416

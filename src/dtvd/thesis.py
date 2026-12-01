@@ -1,0 +1,354 @@
+"""Generate the thesis tables (LaTeX) and figures (PDF) directly from ``results/`` and dataset stats.
+
+Rule of the project: **no number in the report is typed by hand**. Chapters ``\\input`` the files written
+here; re-run this command after every new experiment and recompile.
+
+    python -m dtvd.thesis --results results --data data/processed --out report
+
+Writes ``report/tables/*.tex`` and ``report/figures/*.pdf``. Missing results produce a visible
+"pending" placeholder so the document always compiles.
+
+Inputs (all produced by the pipeline):
+    data/processed/<ds>/stats.json                 -> tables/datasets.tex
+    results/<ds>/comparison.csv   (dtvd.report)    -> tables/main_<ds>.tex, tables/occlusion_<ds>.tex,
+                                                      figures/pareto_<ds>.pdf
+    results/<ds>/robustness.csv / _summary.csv     -> tables/robustness_<ds>.tex, figures/robustness_<ds>.pdf
+    results/<ds>/export_int8.json  (dtvd.export)   -> tables/quantization_<ds>.tex
+    results/**/overhead*.csv       (dtvd.eval.overhead) -> tables/overhead.tex
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shutil
+from pathlib import Path
+
+import pandas as pd
+
+from .viz import SERIES, TEXT_2
+
+PROPOSED_KEYS = ("hybrid",)
+EXCLUDE = (
+    "smoke",
+    "tiny",
+    "mini",
+    "sanity",
+    "overfit",
+)  # result folders that are tests, not thesis results  # model names containing these are "ours" in tables and figures
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# LaTeX helpers
+# ----------------------------------------------------------------------------------------------------------------------
+def tex_escape(s) -> str:
+    s = str(s)
+    for a, b in (("\\", r"\textbackslash{}"), ("_", r"\_"), ("%", r"\%"), ("&", r"\&"), ("#", r"\#"), ("$", r"\$")):
+        s = s.replace(a, b)
+    return s
+
+
+def _is_ours(name: str) -> bool:
+    return any(k in str(name) for k in PROPOSED_KEYS)
+
+
+def _fmt(v, kind: str) -> str:
+    if v is None or (isinstance(v, float) and math.isnan(v)):
+        return "--"
+    if kind == "pct":  # AP stored as a fraction -> percent with one decimal
+        return f"{100 * float(v):.1f}"
+    if kind == "f1":
+        return f"{float(v):.1f}"
+    if kind == "f2":
+        return f"{float(v):.2f}"
+    if kind == "int":
+        return f"{int(v):,}".replace(",", "\\,")
+    return tex_escape(v)
+
+
+def latex_table(df: pd.DataFrame, cols: list[tuple], caption: str, label: str, note: str = "") -> str:
+    """cols: (column, header, kind, best) with best in {'max', 'min', None} -> bold best value per column."""
+    best = {}  # compared on the displayed (rounded) values, so visible ties are all bold
+    for col, _, kind, b in cols:
+        if b and col in df and df[col].notna().any():
+            shown = df[col].dropna().map(lambda v, k=kind: float(_fmt(v, k).replace("\\,", "")))
+            best[col] = shown.max() if b == "max" else shown.min()
+    lines = [
+        r"\begin{table}[htbp]",
+        r"\centering\small",
+        rf"\caption{{{caption}}}",
+        rf"\label{{{label}}}",
+        r"\begin{tabular}{l" + "r" * (len(cols) - 1) + "}",
+        r"\toprule",
+        " & ".join(h for _, h, _, _ in cols) + r" \\",
+        r"\midrule",
+    ]
+    for _, row in df.iterrows():
+        cells = []
+        for col, _, kind, _ in cols:
+            v = row.get(col)
+            s = _fmt(v, kind)
+            if col in best and s != "--" and float(s.replace("\\,", "")) == best[col]:
+                s = rf"\textbf{{{s}}}"
+            cells.append(s)
+        if _is_ours(row.get(cols[0][0], "")):
+            cells[0] = rf"{cells[0]} (ours)"
+        lines.append(" & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    if note:
+        lines.append(rf"\par\smallskip\footnotesize {note}")
+    lines.append(r"\end{table}")
+    return "\n".join(lines) + "\n"
+
+
+def pending(caption: str, label: str, how: str) -> str:
+    return (
+        "\\begin{table}[htbp]\\centering\\small\n"
+        f"\\caption{{{caption}}}\\label{{{label}}}\n"
+        f"\\fbox{{\\parbox{{0.85\\linewidth}}{{\\centering\\textit{{Pending -- {tex_escape(how)}}}}}}}\n"
+        "\\end{table}\n"
+    )
+
+
+def pending_figure(path: Path, caption: str, how: str) -> None:
+    from .viz import setup
+
+    plt = setup()
+    fig, ax = plt.subplots(figsize=(6, 2.2))
+    ax.axis("off")
+    ax.text(0.5, 0.55, caption, ha="center", va="center", fontsize=11, fontweight="bold")
+    ax.text(0.5, 0.3, f"pending - {how}", ha="center", va="center", color=TEXT_2)
+    fig.savefig(path)
+    plt.close(fig)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# tables
+# ----------------------------------------------------------------------------------------------------------------------
+def datasets_table(data_root: Path) -> str:
+    rows = []
+    for st in sorted(data_root.glob("*/stats.json")):
+        if any(t in st.parent.name for t in ("tiny", "mini", "overfit")):
+            continue
+        d = json.loads(st.read_text())
+        for split, s in d["splits"].items():
+            n = max(s["boxes"], 1)
+            rows.append({"dataset": d.get("dataset") or st.parent.name, "split": split, "images": s["images"],
+                         "boxes": s["boxes"], "bpi": s["boxes_per_image"], "classes": len(d["classes"]),
+                         "small": s["per_scale"].get("small", 0) / n})  # fmt: skip
+    if not rows:
+        return pending("Dataset statistics.", "tab:datasets", "run python -m dtvd.data.convert ...")
+    df = pd.DataFrame(rows)
+    cols = [("dataset", "Dataset", "str", None), ("split", "Split", "str", None), ("classes", "Classes", "int", None),
+            ("images", "Images", "int", None), ("boxes", "Boxes", "int", None), ("bpi", "Boxes/img", "f1", None),
+            ("small", r"Small (\%)", "pct", None)]  # fmt: skip
+    return latex_table(df, cols, "Dataset statistics after conversion (vehicle classes; small: area $<32^2$ px).",
+                       "tab:datasets")  # fmt: skip
+
+
+def main_table(df: pd.DataFrame, ds: str) -> str:
+    lat = next((c for c in df.columns if c.startswith("latency_ms_cpu")), None)
+    fps = next((c for c in df.columns if c.startswith("FPS_gpu")), None) or next(
+        (c for c in df.columns if c.startswith("FPS_")), None
+    )
+    cols = [("model", "Model", "str", None), ("params_M", "Params (M)", "f2", "min"), ("GFLOPs", "GFLOPs", "f1", "min"),
+            ("AP", "AP", "pct", "max"), ("AP50", "AP$_{50}$", "pct", "max"), ("AP_small", "AP$_S$", "pct", "max")]  # fmt: skip
+    if lat:
+        cols.append((lat, f"CPU-{lat.split('cpu')[-1]} (ms)", "f1", "min"))
+    if fps:
+        cols.append((fps, "FPS" + (" (GPU)" if "gpu" in fps else ""), "f1", "max"))
+    return latex_table(
+        df, cols, f"Accuracy and efficiency on {tex_escape(ds)} (COCO AP in \\%, 640$\\times$640, batch 1).",
+        f"tab:main_{ds}", "AP: COCO AP@[.5:.95] with maxDets=500. Best value per column in bold.",
+    )  # fmt: skip
+
+
+def occlusion_table(df: pd.DataFrame, ds: str) -> str | None:
+    occ = [c for c in ("AP_occ_none", "AP_occ_partial", "AP_occ_heavy", "AP_occ_occluded") if c in df.columns]
+    if not occ:
+        return None
+    cols = [("model", "Model", "str", None)] + [(c, c.split("_")[-1].capitalize(), "pct", "max") for c in occ]
+    cols += [
+        ("AP_small", "AP$_S$", "pct", "max"),
+        ("AP_medium", "AP$_M$", "pct", "max"),
+        ("AP_large", "AP$_L$", "pct", "max"),
+    ]
+    return latex_table(df, cols, f"AP (\\%) by occlusion level and object scale on {tex_escape(ds)}.", f"tab:occ_{ds}")
+
+
+def robustness_table(summary: pd.DataFrame, ds: str) -> str:
+    summary = summary.copy()
+    summary["model"] = summary["model"].map(_model_name)
+    syn = [c for c in summary.columns if c.startswith("AP_")]
+    real = [c for c in summary.columns if c.startswith("real:")]
+    cols = [("model", "Model", "str", None), ("clean_AP", "Clean", "pct", "max"), ("mPC", "mPC", "pct", "max"),
+            ("rPC", "rPC (\\%)", "pct", "max")]  # fmt: skip
+    cols += [(c, tex_escape(c[3:].replace("_", " ")), "pct", "max") for c in syn]
+    cols += [(c, tex_escape(c.split(":", 1)[1].split("_")[-1]) + "$^{r}$", "pct", "max") for c in real]
+    return latex_table(
+        summary, cols, f"Robustness on {tex_escape(ds)}: AP (\\%) under synthetic corruptions (mean over severities) "
+        "and on real adverse-condition subsets ($^{r}$).", f"tab:rob_{ds}",
+        "mPC: mean AP over corruptions and severities; rPC = mPC / clean AP (Michaelis et al.).",
+    )  # fmt: skip
+
+
+def quant_table(rows: list[dict], ds: str) -> str:
+    df = pd.DataFrame(rows)
+    df["format"] = df["model"].map(
+        lambda m: "PyTorch FP32" if m.endswith(".pt") else ("ONNX INT8" if "int8" in m else "ONNX FP32")
+    )
+    cols = [("format", "Format", "str", None), ("size_MB", "Size (MB)", "f1", "min"), ("AP", "AP", "pct", "max"),
+            ("AP50", "AP$_{50}$", "pct", "max"), ("AP_small", "AP$_S$", "pct", "max"),
+            ("latency_ms", "Latency (ms)", "f1", "min"), ("FPS", "FPS", "f1", "max")]  # fmt: skip
+    model = _model_name(rows[0]["model"])
+    return latex_table(df, cols, f"Post-training quantization of {tex_escape(model)} on {tex_escape(ds)} "
+                       "(ONNX Runtime, CPU).", f"tab:quant_{ds}")  # fmt: skip
+
+
+def overhead_table(df: pd.DataFrame) -> str:
+    df = df.copy()
+    df["variant"] = df["variant"].map(_model_name)
+    df["iqr"] = df.apply(lambda r: f"[{r.iqr_low_ms:+.1f}, {r.iqr_high_ms:+.1f}]", axis=1)
+    base = _model_name(df["baseline"].iloc[0])
+    cols = [("variant", "Variant", "str", None), ("overhead_ms", "Overhead (ms)", "f1", None),
+            ("overhead_pct", "Overhead (\\%)", "f1", None), ("iqr", "IQR (ms)", "str", None)]  # fmt: skip
+    return latex_table(df, cols, f"Paired CPU latency overhead of inserted modules relative to {tex_escape(base)} "
+                       f"({df['baseline_ms'].iloc[0]:.1f} ms; {int(df['threads'].iloc[0] or 0)} threads, 640$\\times$640).",
+                       "tab:overhead")  # fmt: skip
+
+
+def _model_name(s) -> str:
+    p = Path(str(s))
+    if p.suffix in {".pt", ".onnx"} and p.parent.name == "weights":
+        return p.parent.parent.name
+    return p.stem if p.suffix in {".yaml", ".pt", ".onnx"} else str(s)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# figures
+# ----------------------------------------------------------------------------------------------------------------------
+def pareto_figure(df: pd.DataFrame, ds: str, path: Path) -> bool:
+    lat = next((c for c in df.columns if c.startswith("latency_ms_cpu")), None)
+    panels = [("GFLOPs", "GFLOPs (640$\\times$640)")] + (
+        [(lat, f"CPU latency, {lat.split('cpu')[-1]} threads (ms)")] if lat else []
+    )
+    d = df.dropna(subset=["AP"])
+    if d.empty or "GFLOPs" not in d:
+        return False
+    from .viz import setup
+
+    plt = setup()
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.2 * len(panels), 3.4), squeeze=False)
+    for ax, (col, xlabel) in zip(axes[0], panels):
+        for ours, color, label in ((False, SERIES[0], "baselines"), (True, SERIES[1], "proposed")):
+            g = d[d["model"].map(_is_ours) == ours].dropna(subset=[col])
+            if g.empty:
+                continue
+            ax.scatter(
+                g[col], 100 * g["AP"], s=36, color=color, edgecolor="white", linewidth=1.5, zorder=3, label=label
+            )
+            for _, r in g.iterrows():
+                ax.annotate(r["model"], (r[col], 100 * r["AP"]), xytext=(4, 4), textcoords="offset points",
+                            fontsize=7, color=TEXT_2)  # fmt: skip
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel("AP (%)")
+        ax.margins(x=0.25, y=0.12)  # room for the direct labels
+    axes[0][0].set_title(f"Accuracy vs cost - {ds}")
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.tight_layout()
+    fig.legend(handles, labels, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 1.0))
+    fig.savefig(path)
+    plt.close(fig)
+    return True
+
+
+def robustness_figure(rob: pd.DataFrame, ds: str, path: Path) -> bool:
+    syn = rob[~rob.condition.str.startswith("real:")]
+    conds = [c for c in syn.condition.unique() if c != "clean"]
+    if not conds:
+        return False
+    from .viz import setup
+
+    plt = setup()
+    models = list(dict.fromkeys(syn.model))[:4]  # colour follows the model, fixed order; cap at 4 series
+    fig, axes = plt.subplots(1, len(conds), figsize=(2.6 * len(conds), 2.8), sharey=True, squeeze=False)
+    for ax, cond in zip(axes[0], conds):
+        for i, m in enumerate(models):
+            g = syn[(syn.model == m) & (syn.condition.isin([cond, "clean"]))].sort_values("severity")
+            ax.plot(g.severity, 100 * g.AP, marker="o", color=SERIES[i], label=_model_name(m))
+        ax.set_title(cond.replace("_", " "))
+        ax.set_xlabel("severity (0 = clean)")
+        ax.set_xticks(sorted(syn.severity.unique()))
+    axes[0][0].set_ylabel("AP (%)")
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.tight_layout()
+    fig.legend(handles, labels, loc="lower center", ncol=len(models), bbox_to_anchor=(0.5, 1.0))
+    fig.savefig(path)
+    plt.close(fig)
+    return True
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | None = None) -> list[str]:
+    tdir, fdir = out / "tables", out / "figures"
+    tdir.mkdir(parents=True, exist_ok=True)
+    fdir.mkdir(parents=True, exist_ok=True)
+    written = []
+
+    def w(name: str, text: str):
+        (tdir / name).write_text(text)
+        written.append(f"tables/{name}")
+
+    w("datasets.tex", datasets_table(data_root))
+    ds_dirs = [d for d in sorted(results.iterdir()) if d.is_dir()] if results.exists() else []
+    ds_dirs = [d for d in ds_dirs if not any(t in d.name for t in EXCLUDE)]  # never put smoke-test numbers in
+    if datasets is not None:
+        ds_dirs = [results / d for d in datasets if (results / d).exists()]
+    for d in ds_dirs:
+        ds = d.name
+        comp = d / "comparison.csv"
+        if comp.exists():
+            df = pd.read_csv(comp)
+            w(f"main_{ds}.tex", main_table(df, ds))
+            if (t := occlusion_table(df, ds)) is not None:
+                w(f"occlusion_{ds}.tex", t)
+            if pareto_figure(df, ds, fdir / f"pareto_{ds}.pdf"):
+                written.append(f"figures/pareto_{ds}.pdf")
+        else:
+            w(f"main_{ds}.tex", pending(f"Accuracy and efficiency on {tex_escape(ds)}.", f"tab:main_{ds}",
+                                        "run scripts/run_benchmark.sh then python -m dtvd.report"))  # fmt: skip
+        if (d / "robustness_summary.csv").exists():
+            w(f"robustness_{ds}.tex", robustness_table(pd.read_csv(d / "robustness_summary.csv"), ds))
+        if (d / "robustness.csv").exists() and robustness_figure(
+            pd.read_csv(d / "robustness.csv"), ds, fdir / f"robustness_{ds}.pdf"
+        ):
+            written.append(f"figures/robustness_{ds}.pdf")
+        if (d / "export_int8.json").exists():
+            w(f"quantization_{ds}.tex", quant_table(json.loads((d / "export_int8.json").read_text()), ds))
+        if (d / "corruptions.jpg").exists():
+            shutil.copy(d / "corruptions.jpg", fdir / f"corruptions_{ds}.jpg")
+            written.append(f"figures/corruptions_{ds}.jpg")
+    ovh = [p for p in sorted(results.rglob("overhead*.csv")) if not any(t in str(p) for t in EXCLUDE)]
+    if ovh:
+        w("overhead.tex", overhead_table(pd.read_csv(ovh[-1])))
+    else:
+        w("overhead.tex", pending("Latency overhead of inserted modules.", "tab:overhead",
+                                  "python -m dtvd.eval.overhead ... --out results/overhead_cpu4.csv"))  # fmt: skip
+    return written
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--results", default="results")
+    ap.add_argument("--data", default="data/processed")
+    ap.add_argument("--out", default="report")
+    ap.add_argument("--datasets", nargs="*", help="result sub-folders to include (default: all)")
+    a = ap.parse_args()
+    files = generate(Path(a.results), Path(a.data), Path(a.out), a.datasets)
+    print("\n".join(files))
+    print(f"\n{len(files)} files written under {a.out}/")
+
+
+if __name__ == "__main__":
+    main()

@@ -72,10 +72,10 @@ was measured with `dtvd.eval.overhead` (paired, CPU, 4 threads, PyTorch FP32) ag
 | Model | Params (M) | GFLOPs | CPU latency overhead |
 |---|---|---|---|
 | yolov8n | 3.13 | 8.65 | — |
-| yolov8n-gc | 3.18 | 8.65 | +2 % |
-| yolov8n-ssm | 3.37 | 8.90 | +9 % |
-| yolov8n-linattn | 3.42 | 9.16 | +18 % |
-| yolov8n-hybrid | 3.43 | 8.99 | +24 % (was +64 % before the SS2D CPU optimisation) |
+| yolov8n-gc | 3.18 | 8.65 | +2 to +4 % |
+| yolov8n-ssm | 3.37 | 8.90 | +9 to +12 % |
+| yolov8n-linattn | 3.42 | 9.16 | +18 to +20 % |
+| yolov8n-hybrid | 3.43 | 8.99 | +15 to +24 % over repeated runs (was +64 % before the SS2D CPU optimisation) |
 
 ---
 
@@ -160,6 +160,15 @@ flow in vehicles per minute. Outputs are `annotated.mp4`, `frames.csv`, `events.
 It works with `.pt` and ONNX FP32/INT8 models. COCO weights also work, since vehicle classes are selected by name. With no
 traffic video at hand, `python -m dtvd.app.demo_video` makes a panning test clip from a still image.
 
+### Thesis
+
+```bash
+python -m dtvd.thesis                         # results/ -> report/tables/*.tex, report/figures/*.pdf
+cd report && latexmk -pdf main.tex            # or Overleaf (pdfLaTeX)
+```
+
+See `report/README.md` for the rules: numbers only from generated tables, and verified citations.
+
 ---
 
 ## Repository layout
@@ -174,6 +183,8 @@ src/dtvd/train.py      Ultralytics trainer with hybrid models + PEFT
 src/dtvd/export.py     LoRA merge, ONNX, INT8 quantization
 src/dtvd/report.py     comparison tables
 src/dtvd/app/          traffic-monitoring prototype (tracking, counting, density, flow)
+src/dtvd/thesis.py     generates the thesis tables (LaTeX) and figures (PDF) from results/
+report/                LaTeX thesis skeleton (chapters, bibliography, generated tables/figures)
 notebooks/             Kaggle / Colab training notebook
 scripts/               smoke test, benchmark runner
 docs/EXPERIMENTS.md    research plan, ablations, thesis tables, timeline

@@ -1,0 +1,32 @@
+\chapter{State of the art}\label{ch:sota}
+\todo{Write from papers you have actually read; every claim needs a citation. Verify each BibTeX entry.}
+
+\section{Object detection}
+\subsection{Two-stage and one-stage detectors}
+\todo{R-CNN family vs single-stage; anchors vs anchor-free; FPN~\cite{lin2017fpn} and PANet~\cite{liu2018panet} necks.}
+\subsection{The YOLO family}
+\todo{From YOLO~\cite{redmon2016yolo} to YOLOv8/YOLO11~\cite{yolov8,yolo11}: backbone, neck, decoupled anchor-free
+head, DFL; accuracy/speed on COCO~\cite{lin2014coco}.}
+\subsection{Transformer detectors}
+\todo{Self-attention~\cite{vaswani2017attention}, DETR-style detectors and RT-DETR~\cite{zhao2024rtdetr}; quadratic cost.}
+
+\section{Modelling global context efficiently}
+\subsection{Channel recalibration and context modules}
+\todo{SE~\cite{hu2018se}, ECA~\cite{wang2020eca}, CBAM~\cite{woo2018cbam}, GCNet~\cite{cao2019gcnet}.}
+\subsection{Efficient attention}
+\todo{Linear attention~\cite{katharopoulos2020linear}, EfficientViT~\cite{cai2023efficientvit}, spatial-reduction
+attention (PVT)~\cite{wang2021pvt}.}
+\subsection{State space models}
+\todo{S4~\cite{gu2022s4}, Mamba~\cite{gu2023mamba}, Mamba-2/SSD~\cite{dao2024mamba2}; vision adaptations
+Vim~\cite{zhu2024vim}, VMamba~\cite{liu2024vmamba}; detection: Mamba-YOLO~\cite{wang2024mambayolo}.}
+
+\section{Efficient training and deployment}
+\todo{PEFT and LoRA~\cite{hu2022lora}; integer quantization~\cite{jacob2018quant}; residual zero-init (ReZero)~\cite{bachlechner2021rezero}.}
+
+\section{Vehicle detection in dense traffic and robustness}
+\todo{Benchmarks (VisDrone~\cite{zhu2021visdrone}, UA-DETRAC~\cite{wen2020detrac}, BDD100K~\cite{yu2020bdd},
+CityFlow~\cite{tang2019cityflow}); robustness benchmarks~\cite{hendrycks2019corruptions,michaelis2019robustness};
+tracking for counting~\cite{zhang2022bytetrack}.}
+
+\section{Synthesis}
+\todo{Comparison table of related methods (from the papers, with citations) and the gap this work addresses.}

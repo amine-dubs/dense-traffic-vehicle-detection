@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+\centering\small
+\caption{Paired CPU latency overhead of inserted modules relative to yolov8n (66.3 ms; 4 threads, 640$\times$640).}
+\label{tab:overhead}
+\begin{tabular}{lrrr}
+\toprule
+Variant & Overhead (ms) & Overhead (\%) & IQR (ms) \\
+\midrule
+yolov8n-eca & 0.5 & 0.8 & [-5.0, +5.0] \\
+yolov8n-gc & 2.6 & 4.0 & [-2.0, +11.3] \\
+yolov8n-ssm & 8.1 & 12.2 & [+4.9, +13.6] \\
+yolov8n-linattn & 12.9 & 19.5 & [+8.3, +17.4] \\
+yolov8n-hybrid (ours) & 9.9 & 15.0 & [+5.7, +18.3] \\
+\bottomrule
+\end{tabular}
+\end{table}

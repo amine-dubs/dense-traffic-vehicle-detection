@@ -1,0 +1,30 @@
+\chapter{Datasets}\label{ch:data}
+
+\section{Benchmarks}
+\begin{description}
+  \item[VisDrone2019-DET~\cite{zhu2021visdrone}] Drone images of Chinese cities with very dense scenes and tiny
+        objects. Ten classes; we use the seven vehicle classes (car, van, truck, bus, motor, tricycle,
+        awning-tricycle), and the full set when comparing with published results. Per-box occlusion
+        (none, partial, heavy) is provided.
+  \item[UA-DETRAC~\cite{wen2020detrac}] 25-fps traffic-camera videos (960$\times$540) with car, bus, van and
+        \emph{others}. Annotations include weather tags, per-frame density and per-box overlap regions. We sample
+        one frame in ten, since consecutive frames are nearly identical.
+  \item[BDD100K~\cite{yu2020bdd}] Driving images with weather and time-of-day labels. Used for robustness on
+        \emph{real} rain, fog and night images.
+  \item[AI City Challenge (CityFlow)~\cite{tang2019cityflow}] Multi-camera traffic videos. Only vehicles seen by
+        several cameras are annotated, so the data is used for cross-domain tests only.
+\end{description}
+\todo{Add access dates, licences, and example images.}
+
+\section{Conversion and preprocessing}
+All datasets are converted to the YOLO format with \texttt{python -m dtvd.data.convert}:
+\begin{itemize}
+  \item annotated ``ignore'' regions are greyed out, so unlabeled vehicles are not counted as false positives;
+  \item boxes are clipped to the image and degenerate boxes removed;
+  \item per-box occlusion levels and scales are stored for the occlusion and scale analyses;
+  \item real adverse-condition subsets are written as image lists.
+\end{itemize}
+Every conversion is checked visually with \texttt{dtvd.data.visualize}.
+
+\gentable{datasets}
+\todo{Comment the statistics: density (boxes/image), share of small objects, class imbalance.}

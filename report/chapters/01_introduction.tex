@@ -1,0 +1,55 @@
+\chapter{Introduction}\label{ch:intro}
+
+\section{Context and motivation}
+Road traffic keeps growing in Algerian and international cities, and traffic management increasingly relies on
+cameras: fixed CCTV, intersection cameras and drones. Automatic vehicle detection is the first building block of
+counting, density estimation, flow analysis and incident detection.
+\todo{Add local context (cities, existing systems, needs of road operators) with sources.}
+
+\section{Problem statement}
+Dense urban scenes combine three difficulties for detectors:
+\begin{enumerate}
+  \item \textbf{small objects}: distant or drone-view vehicles cover only a few pixels;
+  \item \textbf{occlusion}: vehicles hide each other in queues and intersections;
+  \item \textbf{scale variation} inside the same image.
+\end{enumerate}
+Lightweight single-stage detectors such as YOLO~\cite{redmon2016yolo,yolov8} offer an excellent accuracy/speed
+trade-off. However, their convolutional receptive fields capture long-range context only indirectly. Transformer
+detectors~\cite{zhao2024rtdetr} model global dependencies but at quadratic cost in the number of tokens, which
+limits real-time and embedded deployment. Real deployments must also stay accurate in rain, fog and at night.
+
+\section{Objectives}
+\begin{itemize}
+  \item Design hybrid detectors that add \emph{linear-cost} global context (selective state space models, efficient
+        attention, context-aware channel modules) to lightweight YOLO detectors.
+  \item Keep training affordable without a dedicated GPU, through parameter-efficient fine-tuning (PEFT).
+  \item Reduce inference cost through quantization, and measure accuracy, FLOPs, FPS and memory.
+  \item Evaluate robustness under rain, fog and night conditions.
+  \item Deliver a reproducible pipeline and a functional traffic-monitoring prototype.
+\end{itemize}
+
+\section{Contributions}
+\begin{enumerate}
+  \item A comparative benchmark of hybrid architectures for dense-traffic detection on VisDrone and UA-DETRAC
+        (Chapter~\ref{ch:experiments}).
+  \item An analysis of the trade-offs between accuracy, efficiency and robustness, including occlusion- and
+        scale-specific accuracy and paired latency-overhead measurements.
+  \item A reproducible, CPU-friendly pipeline (pure-PyTorch SSM, ONNX/INT8 export) and a traffic-monitoring
+        prototype (Chapter~\ref{ch:deployment}).
+\end{enumerate}
+
+\section{Compute constraints and methodology choices}
+The project had no dedicated GPU, so it was organised in three tiers:
+\begin{itemize}
+  \item a CPU for development, tests and edge-device emulation;
+  \item free cloud GPUs (Kaggle, Colab) for training;
+  \item a dedicated GPU for final runs \todo{if obtained}.
+\end{itemize}
+Adverse weather is \emph{simulated} by corrupting benchmark images, and complemented by real adverse-condition
+subsets. \todo{Confirm wording with the supervisor's agreement email.}
+
+\section{Outline}
+Chapter~\ref{ch:sota} reviews the state of the art and Chapter~\ref{ch:data} presents the datasets.
+Chapter~\ref{ch:method} details the proposed hybrid detector, PEFT and quantization, and
+Chapter~\ref{ch:experiments} reports the experiments. Chapter~\ref{ch:deployment} covers deployment and the
+prototype, Chapter~\ref{ch:startup} presents the startup project, and Chapter~\ref{ch:conclusion} concludes.

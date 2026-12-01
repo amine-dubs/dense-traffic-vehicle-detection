@@ -1,0 +1,83 @@
+% =====================================================================================================
+%  PFE thesis - Advanced Deep Learning Models for Real-Time Vehicle Detection in Dense Urban Traffic
+%  Build:  latexmk -pdf main.tex      (or upload the report/ folder to Overleaf, compiler pdfLaTeX)
+%  Tables in tables/ and figures in figures/ are GENERATED:  python -m dtvd.thesis   (never edit them)
+% =====================================================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ---- language: English by default. For French: replace "english" by "french" below
+%      (and translate the fixed strings in chapters/00_frontmatter.tex).
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}\onehalfspacing
+\setlength{\emergencystretch}{3em}   % avoids overfull lines with long code paths
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[table]{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}\rhead{\leftmark}\cfoot{\thepage}\renewcommand{\headrulewidth}{0.4pt}
+
+% ---- writing aids -----------------------------------------------------------------------------------
+\newif\ifshowtodos\showtodostrue          % set \showtodosfalse for the final version
+\newcommand{\todo}[1]{\ifshowtodos\textcolor{orange!85!black}{\textbf{[TODO:} #1\textbf{]}}\fi}
+% generated table / figure (placeholder box if the file has not been generated yet)
+\newcommand{\gentable}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1.tex}}{%
+  \begin{center}\fbox{\parbox{0.85\linewidth}{\centering\itshape Pending: tables/\detokenize{#1}.tex
+  \\(run the experiment, then \texttt{python -m dtvd.thesis})}}\end{center}}}
+\newcommand{\genfigure}[4][\linewidth]{% [width]{file}{caption}{label}
+  \begin{figure}[htbp]\centering
+  \IfFileExists{figures/#2}{\includegraphics[width=#1]{figures/#2}}{%
+    \fbox{\parbox{0.85\linewidth}{\centering\itshape Pending: figures/\detokenize{#2}}}}
+  \caption{#3}\label{#4}\end{figure}}
+
+% ---- notation ---------------------------------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\x}{\bm{x}}
+\newcommand{\h}{\bm{h}}
+\newcommand{\dtvd}{\texttt{dtvd}}
+
+\begin{document}
+\input{chapters/00_frontmatter}
+
+\pagenumbering{arabic}
+\input{chapters/01_introduction}
+\input{chapters/02_state_of_the_art}
+\input{chapters/03_datasets}
+\input{chapters/04_method}
+\input{chapters/05_experiments}
+\input{chapters/06_deployment}
+\input{chapters/07_startup}
+\input{chapters/08_conclusion}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\appendix
+\chapter{Reproducibility}\label{app:repro}
+All results are produced by the commands below from the \dtvd{} repository. The exact model specifications are in
+\texttt{configs/models/} and the hyper-parameters in \texttt{configs/experiments/}.
+{\small
+\begin{verbatim}
+pip install -e ".[deploy,dev]" && pytest -q
+python -m dtvd.data.convert visdrone \
+    --src data/raw/visdrone --out data/processed/visdrone
+bash scripts/run_benchmark.sh data/processed/visdrone/data.yaml \
+    configs/experiments/gpu_t4.yaml yolov8n yolo11n yolov8n-hybrid ...
+python -m dtvd.eval.overhead configs/models/yolov8n.yaml \
+    configs/models/yolov8n-hybrid.yaml --threads 4 \
+    --out results/overhead_cpu4.csv
+python -m dtvd.thesis   # regenerates every table and figure
+\end{verbatim}}
+\todo{Add the git commit hash and the GPU type of the final runs.}
+\end{document}

@@ -28,7 +28,7 @@ from ultralytics.nn.tasks import DetectionModel
 from ultralytics.utils import LOGGER, RANK
 from ultralytics.utils.torch_utils import unwrap_model
 
-from .models.builder import REPO_ROOT, apply_inserts, load_spec, resolve_path
+from .models.builder import REPO_ROOT, apply_inserts, gate_summary, load_spec, resolve_path
 from .models.peft import apply_freeze, apply_lora, frozen_batchnorms, peft_cfg
 from .utils import cpu_safe_overrides, device_summary, load_yaml, parse_kv, select_device
 
@@ -71,6 +71,21 @@ def _apply_peft_callback(trainer):
         (Path(trainer.save_dir) / "dtvd_spec.json").write_text(json.dumps(info, indent=2, default=str))
 
 
+def _log_gates_callback(trainer):
+    """Append mean |gamma| of every inserted block to <save_dir>/gates.csv after each epoch."""
+    if RANK not in {-1, 0} or not trainer.save_dir:
+        return
+    gates = gate_summary(unwrap_model(trainer.model))
+    if not gates:
+        return
+    f = Path(trainer.save_dir) / "gates.csv"
+    new = not f.exists()
+    with open(f, "a") as fh:
+        if new:
+            fh.write("epoch," + ",".join(gates) + "\n")
+        fh.write(f"{trainer.epoch + 1}," + ",".join(f"{v:.6f}" for v in gates.values()) + "\n")
+
+
 def train(model: str, data: str, exp: str | None = None, overrides: dict | None = None, resume: str | None = None):
     """Programmatic entry point. Returns the trainer (metrics in ``trainer.metrics``, run dir in ``trainer.save_dir``)."""
     args = load_yaml(exp) if exp else {}
@@ -104,6 +119,7 @@ def train(model: str, data: str, exp: str | None = None, overrides: dict | None 
         )
         trainer.hybrid_spec = spec
     trainer.add_callback("on_pretrain_routine_end", _apply_peft_callback)
+    trainer.add_callback("on_fit_epoch_end", _log_gates_callback)
     LOGGER.info(f"[dtvd] device: {device} | {device_summary()}")
     trainer.train()
     return trainer

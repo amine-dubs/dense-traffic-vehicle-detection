@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 DATA=data/processed/visdrone-tiny/data.yaml
 OUT=results/smoke
 
+python -m dtvd.data.download weights
 python -m dtvd.data.download visdrone --out data/raw/visdrone --splits val
 python -m dtvd.data.convert visdrone --src data/raw/visdrone --out data/processed/visdrone
 python -m dtvd.data.subset --data data/processed/visdrone/data.yaml --out data/processed/visdrone-tiny \

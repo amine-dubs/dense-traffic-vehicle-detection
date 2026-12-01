@@ -63,4 +63,13 @@ black -l 120 src tests
 - Inserted blocks expose `delta(x)` (residual blocks) or `gate(x)` (channel gates) so `InsertedBlock` avoids
   extra full-resolution passes. New modules should provide one of them (a test checks equivalence).
 - SS2D defaults (`head_dim=64`, `chunk=32`) and `downsample: 2` on P3 were chosen by CPU benchmarks.
+- `.gitignore` patterns for data/outputs must be anchored (`/data/`, not `data/`): the unanchored form once
+  hid the whole `src/dtvd/data/` package from git. After touching `.gitignore`, run
+  `git ls-files --others --ignored --exclude-standard -- src tests configs scripts` (must list nothing).
+- Before telling anyone "it works", test a **fresh clone** (`git clone <repo> /tmp/x`, then `pytest` and the smoke
+  test with `PYTHONPATH=/tmp/x/src`): local working copies hide missing files.
+- Pretrained weights come from `python -m dtvd.data.download weights` (into `weights/`). Do not rely on
+  Ultralytics auto-download: its online check uses DNS lookups that fail behind some proxies.
+- Inserted blocks start with gamma = 0 (ReZero), so their weights get no gradient until gamma moves.
+  `runs/.../gates.csv` logs mean |gamma| per block per epoch: if the hybrid matches the baseline, check it first.
 - Ultralytics is AGPL-3.0. A commercial product needs an Enterprise licence or an AGPL release.

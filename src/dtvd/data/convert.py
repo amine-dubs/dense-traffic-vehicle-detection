@@ -66,7 +66,9 @@ def main():
     stats = json.loads((Path(a.out) / "stats.json").read_text())
     print(f"\nwrote {data_yaml}")
     for split, s in stats["splits"].items():
-        print(f"  {split:5s}: {s['images']:6d} images, {s['boxes']:8d} boxes ({s['boxes_per_image']}/img), scale {s['per_scale']}")
+        print(
+            f"  {split:5s}: {s['images']:6d} images, {s['boxes']:8d} boxes ({s['boxes_per_image']}/img), scale {s['per_scale']}"
+        )
 
 
 if __name__ == "__main__":

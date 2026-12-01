@@ -47,8 +47,18 @@ def convert(src: str | Path, out: str | Path, classes: str = "vehicles", mask_ig
                 if cat == 0 or score == 0:  # ignored region
                     ignore.append((x, y, x + bw, y + bh))
                 elif 1 <= cat <= 10:
-                    boxes.append(Box(ALL[cat - 1], x, y, x + bw, y + bh, occlusion=occ, truncation=trunc,
-                                     occ_level=OCC_LEVELS.get(occ)))
+                    boxes.append(
+                        Box(
+                            ALL[cat - 1],
+                            x,
+                            y,
+                            x + bw,
+                            y + bh,
+                            occlusion=occ,
+                            truncation=trunc,
+                            occ_level=OCC_LEVELS.get(occ),
+                        )
+                    )
             writer.add(Sample(split, img, ann.stem, w, h, boxes, ignore))
     if not found:
         raise FileNotFoundError(f"no VisDrone2019-DET-*/annotations folders under {src}")

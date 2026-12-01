@@ -180,6 +180,19 @@ def apply_inserts(model: nn.Module, inserts: list[dict], imgsz: int = 256) -> li
     return log
 
 
+def gate_summary(model: nn.Module) -> dict[str, float]:
+    """Mean |gamma| of every inserted block, keyed 'L<layer>.<Module>#<k>'.
+
+    gamma starts at 0, so a block that never "opens" (stays ~0 after training) contributes nothing and the
+    hybrid silently equals the baseline - check this first if the hybrid does not beat the baseline.
+    """
+    out = {}
+    for i, layer in enumerate(getattr(model, "model", [])):
+        for k, blk in enumerate(getattr(layer, "dtvd_post", [])):
+            out[f"L{i}.{type(blk.block).__name__}#{k}"] = float(blk.gamma.detach().abs().mean())
+    return out
+
+
 def build_hybrid(spec: str | Path | dict, nc: int | None = None, load_pretrained: bool = True, verbose: bool = True):
     """Build a hybrid DetectionModel outside the trainer (for profiling, tests and export).
 

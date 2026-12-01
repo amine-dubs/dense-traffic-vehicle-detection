@@ -1,6 +1,6 @@
 """Draw YOLO labels on images to verify a conversion by eye (do this before any training run).
 
-    python -m dtvd.data.visualize --data data/processed/visdrone/data.yaml --split val --n 12 --out results/labels_check
+python -m dtvd.data.visualize --data data/processed/visdrone/data.yaml --split val --n 12 --out results/labels_check
 """
 
 from __future__ import annotations

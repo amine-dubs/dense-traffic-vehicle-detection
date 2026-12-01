@@ -5,7 +5,7 @@ import pytest
 import torch
 from ultralytics.nn.tasks import DetectionModel
 
-from dtvd.models.builder import apply_inserts, build_hybrid, layer_info
+from dtvd.models.builder import apply_inserts, build_hybrid, gate_summary, layer_info
 from dtvd.models.peft import ConvLoRA, apply_freeze, apply_lora, merge_lora
 
 INSERTS = [
@@ -83,3 +83,11 @@ def test_build_hybrid_from_dict_spec():
     m, spec = build_hybrid({"base": "yolov8n.yaml", "inserts": INSERTS[:2]}, nc=3, verbose=False)
     assert m.dtvd_spec["inserts"] == INSERTS[:2]
     assert m.eval()(torch.rand(1, 3, 128, 128))[0].shape[1] == 4 + 3
+
+
+def test_gate_summary(base):
+    m = deepcopy(base)
+    apply_inserts(m, INSERTS)
+    g = gate_summary(m)
+    assert len(g) == 6 and all(v == 0.0 for v in g.values())
+    assert "L9.SS2D#0" in g and "L15.GCBlock#1" in g

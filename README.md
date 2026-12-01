@@ -1,0 +1,168 @@
+# Advanced Deep Learning Models for Real-Time Vehicle Detection in Dense Urban Traffic
+
+Final-year (PFE) startup project. `dtvd` is a reproducible pipeline that combines **lightweight YOLO
+detectors** with **linear-cost global-context modules** (2-D selective state space models, efficient
+attention, context-aware channel modules). It adds **parameter-efficient fine-tuning**, **INT8
+quantization** and **multi-metric + robustness evaluation** on dense-traffic benchmarks (VisDrone,
+UA-DETRAC, BDD100K, AI City Challenge).
+
+---
+
+## Compute strategy: no GPU now, GPU-ready later
+
+The code is device-agnostic. The same commands run on all three tiers, and only the experiment config changes:
+
+| Tier | Hardware | Used for | Config |
+|---|---|---|---|
+| 0 | **Laptop / CPU** | development, unit tests, smoke tests, small-subset ablations, **edge-device emulation** (CPU thread limits, ONNX/INT8 latency) | `cpu_smoke.yaml`, `cpu_dev.yaml` |
+| 1 | **Free cloud GPU**: Kaggle (30 GPU-h/week, T4×2/P100) or Colab (T4) | real training runs, via `notebooks/train_kaggle_colab.ipynb` | `gpu_t4.yaml`, `peft_finetune.yaml` |
+| 2 | **Dedicated GPU** (later) | full-length schedules for the final thesis tables | `gpu_full.yaml` |
+
+Simulation replaces hardware we do not have:
+
+* **Weather simulator**: rain, fog, night, motion blur, noise and JPEG at 5 severities, generated
+  deterministically from the clean benchmarks (`dtvd.eval.corruptions`). Real rainy, foggy and night
+  subsets of BDD100K and UA-DETRAC are added automatically. A driving simulator such as CARLA would need a
+  GPU itself, so it is left as optional future work.
+* **Edge-device emulation**: latency is measured with a fixed number of CPU threads (`--threads 4`)
+  on PyTorch FP32 and ONNX Runtime FP32/INT8, which stands in for embedded targets such as a Raspberry Pi 5 or Jetson CPU.
+* **Cheap training**: inserted modules start as exact identities, so a COCO-pretrained YOLO is not
+  disturbed. LoRA fine-tuning trains about 12 % of the weights. Both make short free-GPU sessions productive.
+
+---
+
+## Method overview
+
+```
+image ─► YOLO backbone ─► [SS2D ×4-dir scan] ─► FPN/PAN neck ─► P3 ─► [SS2D ×2-dir] ─► [GC] ─┐
+                         (global context,                       P4 ─────────────────► [GC] ─┼─► Detect
+                          occlusion reasoning)                  P5 ─────────────────► [GC] ─┘
+```
+
+| Module (`src/dtvd/models/modules`) | Idea | Cost |
+|---|---|---|
+| `SS2D` | 2-D selective SSM: Mamba-2 SSD core, chunked scan in pure PyTorch (CPU + ONNX friendly), VMamba-style multi-direction cross scan | O(HW) |
+| `LinearAttention2D` | ReLU linear attention (EfficientViT-style) + depthwise token aggregation | O(HW·d²) |
+| `GCBlock` | Global Context block: context-aware channel transform | O(HW) |
+| `SE`, `ECA`, `CBAM` | channel / spatial recalibration baselines | ≈0 |
+
+How modules are inserted (`dtvd.models.builder`):
+
+* Modules attach through forward hooks on chosen layers (`backbone_end`, `neck_outputs`, `p3`, `p4`, `p5`, or an index).
+* No pretrained parameter is renamed, so `yolov8n.pt`, `yolo11n.pt` and others load 1:1.
+* Each block is wrapped as `y = x + γ·(block(x) − x)` with `γ = 0` at init, so the hybrid model is exactly the pretrained detector at step 0.
+
+PEFT modes (`dtvd.models.peft`): `none`, `freeze_backbone`, or `lora`. LoRA for convolutions is applied after BatchNorm, so it
+**merges exactly** into the fused inference weights (no runtime overhead after `merge_lora`).
+
+### Model specs (`configs/models/`)
+
+| Spec | Description |
+|---|---|
+| `yolov8n`, `yolo11n`, `yolo11s`, `rtdetr-l` | baselines (CNN and transformer SOTA) |
+| `yolov8n-eca`, `-gc`, `-linattn`, `-ssm` | single-mechanism ablations |
+| `yolov8n-hybrid` | **proposed**: SS2D (backbone end + P3) + GC (all scales) |
+| `yolov8n-hybrid-lora` | proposed + LoRA PEFT (≈12 % trainable parameters) |
+| `yolov8n-p2-hybrid` | extra stride-4 head for tiny vehicles |
+| `yolo11n-hybrid` | hybrid modules on YOLO11n |
+
+Reference cost at 640×640, 7 classes, measured with `dtvd.eval.profile` (CPU, 4 threads, PyTorch FP32):
+
+| Model | Params (M) | GFLOPs |
+|---|---|---|
+| yolov8n | 3.13 | 8.65 |
+| yolov8n-hybrid | 3.44 | 9.38 |
+
+---
+
+## Quick start
+
+```bash
+# 1. install (CPU-only machine: install the CPU build of torch first)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu   # skip on GPU machines
+pip install -e ".[deploy,dev]"
+
+# 2. check everything works (~15 min on a 4-core CPU, downloads VisDrone-val ≈ 80 MB)
+pytest -q
+bash scripts/smoke_test.sh
+```
+
+### Data
+
+```bash
+python -m dtvd.data.download visdrone --out data/raw/visdrone            # direct download
+python -m dtvd.data.download uadetrac                                    # prints Kaggle instructions (also bdd100k, aicity)
+
+python -m dtvd.data.convert visdrone --src data/raw/visdrone --out data/processed/visdrone --classes vehicles
+python -m dtvd.data.convert uadetrac --src data/raw/ua-detrac --out data/processed/uadetrac --stride 10
+python -m dtvd.data.convert bdd100k  --src data/raw/bdd100k  --out data/processed/bdd100k
+python -m dtvd.data.convert aicity   --src data/raw/aicity   --out data/processed/aicity
+
+# small subsets for CPU work
+python -m dtvd.data.subset --data data/processed/visdrone/data.yaml --out data/processed/visdrone-mini --train 500 --val 200
+```
+
+Each converted dataset contains YOLO labels, `data.yaml`, `stats.json` (thesis dataset table) and
+`meta/*_boxes.csv` (per-box occlusion level and scale). It also contains `splits/val_weather_*.txt` and
+`val_timeofday_*.txt` (real adverse-condition subsets). Class presets are `all` (official label set, for
+comparison with published results), `vehicles`, or `single`. Ignored regions are greyed out.
+
+| Dataset | Access | Notes |
+|---|---|---|
+| VisDrone2019-DET | direct download | drone view, ~43 vehicles/img on val, 56 % small |
+| UA-DETRAC | Kaggle mirror | 25 fps CCTV video, frame stride 10, weather + occlusion ratio |
+| BDD100K | free registration | weather and time-of-day labels give real rain, fog and night subsets |
+| AI City Challenge | request form | CityFlow MTMC (MOT gt; only multi-camera vehicles labelled) or FishEye8K via `convert coco` |
+
+### Train / evaluate
+
+```bash
+# train (any Ultralytics arg via --set; resume with --resume .../last.pt)
+python -m dtvd.train --model configs/models/yolov8n-hybrid.yaml --data data/processed/visdrone/data.yaml \
+    --exp configs/experiments/gpu_t4.yaml
+
+# accuracy: AP, AP50, AP75, AP_S/M/L, per-class AP, AP per occlusion level (maxDets=500)
+python -m dtvd.eval.coco --model runs/visdrone/yolov8n-hybrid/weights/best.pt --data data/processed/visdrone/data.yaml
+
+# efficiency: params, GFLOPs (incl. SSM/attention matmuls), latency/FPS, memory, edge emulation
+python -m dtvd.eval.profile configs/models/yolov8n.yaml configs/models/yolov8n-hybrid.yaml --threads 4
+
+# robustness: synthetic rain/fog/night × severities + real adverse subsets -> mPC, rPC
+python -m dtvd.eval.robustness --models runs/visdrone/*/weights/best.pt --data data/processed/visdrone/data.yaml \
+    --out results/visdrone/robustness.csv
+
+# deployment: merge LoRA -> ONNX -> static INT8 (ORT, QDQ) + accuracy/latency comparison
+python -m dtvd.export --weights runs/visdrone/yolov8n-hybrid/weights/best.pt --int8 \
+    --calib-data data/processed/visdrone/data.yaml --eval --threads 4
+
+# everything for a list of models + comparison table (resumable across Kaggle sessions)
+bash scripts/run_benchmark.sh data/processed/visdrone/data.yaml configs/experiments/gpu_t4.yaml \
+    yolov8n yolov8n-eca yolov8n-gc yolov8n-linattn yolov8n-ssm yolov8n-hybrid yolo11n
+```
+
+---
+
+## Repository layout
+
+```
+configs/models/        hybrid model specs (base YOLO + inserted modules + PEFT)
+configs/experiments/   training hyper-parameters per compute tier
+src/dtvd/models/       SS2D, linear attention, channel modules, builder (hooks), PEFT / LoRA
+src/dtvd/data/         download, converters (VisDrone, UA-DETRAC, BDD100K, AI City, COCO), subsets
+src/dtvd/eval/         COCO metrics, profiling, corruptions, robustness
+src/dtvd/train.py      Ultralytics trainer with hybrid models + PEFT
+src/dtvd/export.py     LoRA merge, ONNX, INT8 quantization
+src/dtvd/report.py     comparison tables
+notebooks/             Kaggle / Colab training notebook
+scripts/               smoke test, benchmark runner
+docs/EXPERIMENTS.md    research plan, ablations, thesis tables, timeline
+tests/                 unit tests (SSD scan vs recurrence, identity-at-init, LoRA merge, converters, ...)
+```
+
+`data/`, `weights/`, `runs/` and `results/` are git-ignored.
+
+## License note
+
+The pipeline builds on [Ultralytics](https://github.com/ultralytics/ultralytics) (AGPL-3.0). A
+commercial (startup) product that ships Ultralytics code or weights needs an Ultralytics Enterprise
+licence, or must be released under AGPL-3.0. Plan for this before deployment.

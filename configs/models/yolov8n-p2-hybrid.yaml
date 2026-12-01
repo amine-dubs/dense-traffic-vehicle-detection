@@ -1,0 +1,11 @@
+# Small-object variant: extra stride-4 (P2) detection level + hybrid modules.
+# COCO weights transfer to all layers that keep their shapes; new P2 layers train from scratch.
+base: yolov8n-p2.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}
+  - module: GCBlock
+    after: neck_outputs
+    args: {ratio: 0.25}

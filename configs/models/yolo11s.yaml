@@ -1,0 +1,4 @@
+# Larger CNN baseline (accuracy reference): YOLO11s.
+base: yolo11s.yaml
+pretrained: yolo11s.pt
+inserts: []

@@ -1,0 +1,17 @@
+# data, weights and run outputs are never committed
+data/
+weights/
+runs/
+*.pt
+*.onnx
+*.engine
+*.zip
+# python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+build/
+dist/
+.venv/
+results/

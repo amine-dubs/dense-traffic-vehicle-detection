@@ -1,0 +1,4 @@
+# Baseline: YOLOv8n (COCO-pretrained), no inserted modules.
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts: []

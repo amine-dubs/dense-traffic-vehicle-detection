@@ -1,0 +1,4 @@
+# Baseline: YOLO11n (already contains C2PSA attention at the end of the backbone).
+base: yolo11n.yaml
+pretrained: yolo11n.pt
+inserts: []

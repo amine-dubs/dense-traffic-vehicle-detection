@@ -1,0 +1,15 @@
+# Short parameter-efficient fine-tuning schedule (pair with a spec that sets `peft:`).
+# Higher LR is fine because only adapters / inserted modules / prediction convs train.
+epochs: 40
+imgsz: 640
+batch: 32
+device: auto
+amp: true
+optimizer: AdamW
+lr0: 0.002
+warmup_epochs: 1
+close_mosaic: 5
+cos_lr: true
+patience: 15
+seed: 0
+deterministic: true

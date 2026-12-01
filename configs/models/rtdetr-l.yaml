@@ -1,0 +1,4 @@
+# SOTA transformer baseline: RT-DETR-L (COCO-pretrained, ~32 M params / ~100 GFLOPs). GPU recommended.
+base: null
+pretrained: rtdetr-l.pt
+inserts: []

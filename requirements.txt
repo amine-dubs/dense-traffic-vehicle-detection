@@ -1,0 +1,20 @@
+# Core (CPU or GPU). On a CPU-only machine install torch first from
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+torch>=2.1
+torchvision
+ultralytics>=8.3.0
+numpy
+opencv-python
+pillow
+pyyaml
+pandas
+psutil
+pycocotools
+tqdm
+tabulate
+# Deployment / quantization
+onnx>=1.15
+onnxruntime>=1.17
+onnxslim
+# Tests
+pytest

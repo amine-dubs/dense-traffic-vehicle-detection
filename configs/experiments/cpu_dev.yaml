@@ -1,0 +1,13 @@
+# CPU development runs on a small subset (e.g. 500-1000 images): useful for ablation sanity checks
+# and debugging while no GPU is available. Expect ~1-3 min / epoch / 500 imgs for a nano model on 4-8 cores.
+epochs: 30
+imgsz: 640
+batch: 8
+device: cpu
+amp: false
+close_mosaic: 5
+cos_lr: true
+patience: 10
+seed: 0
+deterministic: true
+plots: true

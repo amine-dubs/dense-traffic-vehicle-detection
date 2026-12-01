@@ -75,6 +75,8 @@ def _log_gates_callback(trainer):
     """Append mean |gamma| of every inserted block to <save_dir>/gates.csv after each epoch."""
     if RANK not in {-1, 0} or not trainer.save_dir:
         return
+    if trainer.epoch + 1 > trainer.epochs:  # final best.pt validation re-fires this callback with epoch = epochs
+        return
     gates = gate_summary(unwrap_model(trainer.model))
     if not gates:
         return

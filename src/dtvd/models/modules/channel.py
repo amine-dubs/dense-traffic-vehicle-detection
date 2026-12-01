@@ -28,8 +28,12 @@ class SE(nn.Module):
             nn.Sigmoid(),
         )
 
+    def gate(self, x: torch.Tensor) -> torch.Tensor:
+        """Per-channel weights (B, C, 1, 1): forward(x) = x * gate(x)."""
+        return self.fc(x)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return x * self.fc(x)
+        return x * self.gate(x)
 
 
 class ECA(nn.Module):
@@ -43,10 +47,13 @@ class ECA(nn.Module):
         k = max(3, k)
         self.conv = nn.Conv1d(1, 1, k, padding=k // 2, bias=False)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def gate(self, x: torch.Tensor) -> torch.Tensor:
+        """Per-channel weights (B, C, 1, 1): forward(x) = x * gate(x)."""
         y = x.mean((2, 3)).unsqueeze(1)  # (B, 1, C)
-        y = self.conv(y).squeeze(1).sigmoid()  # (B, C)
-        return x * y[:, :, None, None]
+        return self.conv(y).squeeze(1).sigmoid()[:, :, None, None]
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x * self.gate(x)
 
 
 class CBAM(nn.Module):
@@ -84,8 +91,12 @@ class GCBlock(nn.Module):
             nn.Conv2d(hidden, c, 1),
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def delta(self, x: torch.Tensor) -> torch.Tensor:
+        """Residual branch (B, C, 1, 1), broadcast over positions: forward(x) = x + delta(x)."""
         b, c, h, w = x.shape
         attn = self.mask(x).view(b, 1, h * w).softmax(-1)  # (B, 1, HW)
         ctx = torch.bmm(x.view(b, c, h * w), attn.transpose(1, 2)).view(b, c, 1, 1)
-        return x + self.transform(ctx)
+        return self.transform(ctx)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x + self.delta(x)

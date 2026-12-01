@@ -4,7 +4,7 @@ pretrained: yolo11n.pt
 inserts:
   - module: SS2D
     after: p3
-    args: {d_state: 16, expand: 1.0, directions: 2}
+    args: {d_state: 16, expand: 1.0, directions: 2, downsample: 2}   # scan on a 40x40 grid (4x fewer tokens)
   - module: GCBlock
     after: neck_outputs
     args: {ratio: 0.25}

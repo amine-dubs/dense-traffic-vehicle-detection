@@ -54,3 +54,52 @@ def test_inserted_block_is_identity_at_init():
     blk = InsertedBlock(MODULES["SS2D"](32), 32, gamma_init=0.0)
     x = torch.randn(2, 32, 8, 8)
     assert torch.equal(blk(x), x)
+
+
+def _ss2d_reference(m, x):
+    """Slow SS2D forward: one sequential recurrence per direction (no chunking, no batching)."""
+    import torch.nn.functional as F
+
+    bsz, _, h, w = x.shape
+    length, n, nh = h * w, m.d_state, m.heads
+    u, z = m.in_proj(m.norm(x)).chunk(2, 1)
+    u = F.silu(m.dwconv(u)).flatten(2).transpose(1, 2)
+    z = z.flatten(2).transpose(1, 2)
+    proj = m.x_proj(u)
+    y = u * m.D
+    for k in range(m.k):
+        p = proj[..., k * (2 * n + nh) : (k + 1) * (2 * n + nh)]
+        uk, pk = _to_direction(u, k, h, w), _to_direction(p, k, h, w)
+        bk, ck, dtk = pk.split([n, n, nh], -1)
+        dt = F.softplus(dtk + m.dt_bias[k])
+        xk = uk.view(bsz, length, nh, m.head_dim) * dt[..., None]
+        yk = ssd_scan_reference(xk, -torch.exp(m.A_log[k]) * dt, bk, ck).reshape(bsz, length, m.d_inner)
+        y = y + _from_direction(yk, k, h, w)
+    y = m.out_norm(y) * F.silu(z)
+    return m.out_proj(y.transpose(1, 2).reshape(bsz, m.d_inner, h, w))
+
+
+@pytest.mark.parametrize("directions,chunk", [(1, 16), (2, 64), (4, 32)])
+def test_ss2d_matches_sequential_reference(directions, chunk):
+    m = SS2D(64, directions=directions, chunk=chunk).eval()
+    x = torch.randn(2, 64, 9, 11)
+    with torch.no_grad():
+        torch.testing.assert_close(m(x), x + _ss2d_reference(m, x), rtol=1e-4, atol=1e-4)
+
+
+def test_ss2d_downsample_shape_and_grad():
+    m = SS2D(32, directions=2, downsample=2)
+    x = torch.randn(2, 32, 21, 17, requires_grad=True)
+    y = m(x)
+    assert y.shape == x.shape
+    y.square().mean().backward()
+    assert torch.isfinite(x.grad).all()
+
+
+@pytest.mark.parametrize("name", sorted(MODULES))
+def test_inserted_block_fast_path_matches_generic_formula(name):
+    blk = InsertedBlock(MODULES[name](32), 32, gamma_init=0.0).eval()
+    torch.nn.init.normal_(blk.gamma, std=0.5)
+    x = torch.randn(2, 32, 10, 12)
+    with torch.no_grad():
+        torch.testing.assert_close(blk(x), x + blk.gamma * (blk.block(x) - x), rtol=1e-5, atol=1e-5)

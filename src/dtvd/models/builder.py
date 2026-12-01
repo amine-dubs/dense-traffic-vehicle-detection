@@ -48,6 +48,13 @@ class InsertedBlock(nn.Module):
         self.gamma = nn.Parameter(torch.full((1, channels, 1, 1), float(gamma_init)))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Same value as x + gamma * (block(x) - x), with fewer full-resolution passes:
+        #   residual blocks  (block(x) = x + delta(x)):  x + gamma * delta(x)
+        #   channel gates    (block(x) = x * w):          x * (1 + gamma * (w - 1))   (w is (B, C, 1, 1))
+        if hasattr(self.block, "delta"):
+            return x + self.gamma * self.block.delta(x)
+        if hasattr(self.block, "gate"):
+            return x * (1 + self.gamma * (self.block.gate(x) - 1))
         return x + self.gamma * (self.block(x) - x)
 
 

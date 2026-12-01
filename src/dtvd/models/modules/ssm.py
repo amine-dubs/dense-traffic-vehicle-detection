@@ -7,6 +7,7 @@ PyTorch, so it
 
 * runs on CPU (no GPU needed for development or edge deployment),
 * is differentiable with standard autograd,
+* is written as plain batched matmuls (all scan directions batched together) for good CPU speed,
 * exports to ONNX (CumSum / Einsum / Trilu) for quantization and edge runtimes.
 
 Images are flattened into token sequences along several scan directions (VMamba-style cross
@@ -24,67 +25,78 @@ from torch import nn
 
 from .common import LayerNorm2d, no_autocast
 
+_MASKS: dict = {}
+
+
+def _tril(t: int, device, diagonal: int = 0) -> torch.Tensor:
+    """Cached lower-triangular boolean mask (built once per size/device)."""
+    key = (t, str(device), diagonal)
+    if key not in _MASKS:
+        _MASKS[key] = torch.tril(torch.ones(t, t, dtype=torch.bool, device=device), diagonal)
+    return _MASKS[key]
+
 
 def segsum(x: torch.Tensor) -> torch.Tensor:
     """Stable segment sum: out[..., i, j] = sum_{j < t <= i} x[..., t] for i >= j, else -inf."""
     t = x.size(-1)
     x = x[..., None].expand(*x.shape, t)  # [..., i, j] = x[..., i]
-    mask = torch.tril(torch.ones(t, t, dtype=torch.bool, device=x.device), diagonal=-1)
-    x = x.masked_fill(~mask, 0)
-    x_segsum = torch.cumsum(x, dim=-2)
-    mask = torch.tril(torch.ones(t, t, dtype=torch.bool, device=x.device), diagonal=0)
-    return x_segsum.masked_fill(~mask, -torch.inf)
+    x = x.masked_fill(~_tril(t, x.device, -1), 0)
+    return torch.cumsum(x, dim=-2).masked_fill(~_tril(t, x.device, 0), -torch.inf)
 
 
-def ssd_scan(x: torch.Tensor, a: torch.Tensor, b: torch.Tensor, c: torch.Tensor, chunk: int = 64) -> torch.Tensor:
-    """Chunked selective scan (SSD).
+def ssd_scan_bhlp(x: torch.Tensor, a: torch.Tensor, b: torch.Tensor, c: torch.Tensor, chunk: int = 32) -> torch.Tensor:
+    """Chunked selective scan (SSD) in head-major layout, written as plain batched matmuls (no einsum permutes).
 
     Computes, for every head, the recurrence
         h_t = exp(a_t) * h_{t-1} + x_t (outer) b_t,      y_t = h_t @ c_t
 
     Args:
-        x: (B, L, H, P) inputs (already multiplied by dt).
-        a: (B, L, H) log-decays (A * dt, must be <= 0).
+        x: (B, H, L, P) inputs (already multiplied by dt).
+        a: (B, H, L) log-decays (A * dt, must be <= 0).
         b: (B, L, N) input projections (shared across heads).
         c: (B, L, N) output projections (shared across heads).
         chunk: chunk length; cost is O(L * chunk) instead of O(L^2).
 
     Returns:
-        y: (B, L, H, P)
+        y: (B, H, L, P)
     """
-    bsz, length, heads, p = x.shape
+    bsz, heads, length, p = x.shape
+    n = b.shape[-1]
+    chunk = min(chunk, length)
     pad = (-length) % chunk
     if pad:  # zero padding at the end is causal-safe: it never influences earlier positions
-        x = F.pad(x, (0, 0, 0, 0, 0, pad))
-        a = F.pad(a, (0, 0, 0, pad))
+        x = F.pad(x, (0, 0, 0, pad))
+        a = F.pad(a, (0, pad))
         b = F.pad(b, (0, 0, 0, pad))
         c = F.pad(c, (0, 0, 0, pad))
-    nc = x.shape[1] // chunk
-    x = x.reshape(bsz, nc, chunk, heads, p)
-    b = b.reshape(bsz, nc, chunk, -1)
-    c = c.reshape(bsz, nc, chunk, -1)
-    a = a.reshape(bsz, nc, chunk, heads).permute(0, 3, 1, 2)  # (B, H, C, L)
-    a_cumsum = torch.cumsum(a, dim=-1)
+    nc = x.shape[2] // chunk
+    x = x.reshape(bsz, heads, nc, chunk, p)
+    a = a.reshape(bsz, heads, nc, chunk)
+    b = b.reshape(bsz, 1, nc, chunk, n)
+    c = c.reshape(bsz, 1, nc, chunk, n)
+    cs = torch.cumsum(a, dim=-1)  # chunk-local cumulative log-decay (B, H, C, L)
 
-    # 1) intra-chunk outputs (quadratic only inside a chunk)
-    decay = torch.exp(segsum(a))  # (B, H, C, L, S)
-    cb = torch.einsum("bcln,bcsn->bcls", c, b)  # (B, C, L, S)
-    y_diag = torch.einsum("bhcls,bcshp->bclhp", cb[:, None] * decay, x)
+    # 1) intra-chunk outputs: decay[i, j] = exp(cs_i - cs_j) for i >= j (as in the Mamba-2 kernels)
+    diff = (cs[..., :, None] - cs[..., None, :]).masked_fill(~_tril(chunk, x.device), -torch.inf)
+    y = ((c @ b.transpose(-1, -2)) * torch.exp(diff)) @ x  # (B, H, C, L, P)
 
-    # 2) final state of every chunk
-    decay_states = torch.exp(a_cumsum[..., -1:] - a_cumsum)  # (B, H, C, L)
-    xd = x * decay_states.permute(0, 2, 3, 1)[..., None]  # (B, C, L, H, P)
-    states = torch.einsum("bcln,bclhp->bchpn", b, xd)  # (B, C, H, P, N)
+    if nc > 1:
+        # 2) final state of every chunk
+        xd = x * torch.exp(cs[..., -1:] - cs)[..., None]
+        states = xd.transpose(-1, -2) @ b  # (B, H, C, P, N)
+        # 3) inter-chunk recurrence on the (few) chunk states - exact segment sums here (long range)
+        states = torch.cat([torch.zeros_like(states[:, :, :1]), states], 2).reshape(bsz, heads, nc + 1, p * n)
+        decay_chunk = torch.exp(segsum(F.pad(cs[..., -1], (1, 0))))  # (B, H, C+1, C+1)
+        states = (decay_chunk @ states)[:, :, :-1].reshape(bsz, heads, nc, p, n)  # state entering each chunk
+        # 4) contribution of the carried-in state to every position
+        y = y + (c @ states.transpose(-1, -2)) * torch.exp(cs)[..., None]
+    return y.reshape(bsz, heads, nc * chunk, p)[:, :, :length]
 
-    # 3) inter-chunk recurrence on the (few) chunk states
-    states = torch.cat([torch.zeros_like(states[:, :1]), states], dim=1)
-    decay_chunk = torch.exp(segsum(F.pad(a_cumsum[..., -1], (1, 0))))  # (B, H, C+1, C+1)
-    states = torch.einsum("bhzc,bchpn->bzhpn", decay_chunk, states)[:, :-1]
 
-    # 4) contribution of the carried-in state to every position
-    y_off = torch.einsum("bcln,bchpn->bclhp", c, states) * torch.exp(a_cumsum).permute(0, 2, 3, 1)[..., None]
-    y = (y_diag + y_off).reshape(bsz, nc * chunk, heads, p)
-    return y[:, :length]
+def ssd_scan(x: torch.Tensor, a: torch.Tensor, b: torch.Tensor, c: torch.Tensor, chunk: int = 32) -> torch.Tensor:
+    """Sequence-major wrapper of :func:`ssd_scan_bhlp`: x (B, L, H, P), a (B, L, H), b/c (B, L, N) -> (B, L, H, P)."""
+    y = ssd_scan_bhlp(x.permute(0, 2, 1, 3), a.transpose(1, 2), b, c, chunk)
+    return y.permute(0, 2, 1, 3)
 
 
 def ssd_scan_reference(x, a, b, c):
@@ -125,12 +137,15 @@ class SS2D(nn.Module):
         c: channels.
         d_state: SSM state size N.
         expand: inner width = expand * c.
-        head_dim: channels per SSM head (each head has its own decay rate).
+        head_dim: channels per SSM head (each head has its own decay rate). 64 = Mamba-2 default; fewer heads
+            also means smaller intra-chunk decay matrices (measured fastest on CPU together with chunk=32).
         directions: number of scan directions (1, 2 or 4). 2 = forward/backward row scan,
             4 adds column scans (VMamba cross-scan).
-        chunk: chunk length of the SSD algorithm.
+        chunk: chunk length of the SSD algorithm (32 measured fastest on CPU for 400-6400 tokens).
         d_conv: depthwise conv kernel (local mixing before the scan).
         ffn_ratio: optional FFN after the SSM (0 disables it to stay lightweight).
+        downsample: run the scan on an average-pooled grid (2 -> 4x fewer tokens) and upsample the result;
+            recommended on high-resolution maps (P3/P2) where the scan otherwise dominates CPU latency.
     """
 
     def __init__(
@@ -138,16 +153,18 @@ class SS2D(nn.Module):
         c: int,
         d_state: int = 16,
         expand: float = 1.0,
-        head_dim: int = 32,
+        head_dim: int = 64,
         directions: int = 2,
-        chunk: int = 64,
+        chunk: int = 32,
         d_conv: int = 3,
         ffn_ratio: float = 0.0,
         dt_min: float = 1e-3,
         dt_max: float = 1e-1,
+        downsample: int = 1,
     ):
         super().__init__()
         assert directions in {1, 2, 4}, "directions must be 1, 2 or 4"
+        self.downsample = int(downsample)
         d_inner = max(head_dim, int(c * expand) // head_dim * head_dim)
         self.d_inner, self.d_state, self.head_dim = d_inner, d_state, head_dim
         self.heads, self.k, self.chunk = d_inner // head_dim, directions, chunk
@@ -171,7 +188,24 @@ class SS2D(nn.Module):
             self.norm2 = LayerNorm2d(c)
             self.ffn = nn.Sequential(nn.Conv2d(c, hidden, 1), nn.GELU(), nn.Conv2d(hidden, c, 1))
 
+    def delta(self, x: torch.Tensor) -> torch.Tensor:
+        """Residual branch: forward(x) = x + delta(x)."""
+        if getattr(self, "downsample", 1) > 1:  # getattr: checkpoints pickled before this option existed
+            # global context computed on a pooled grid (downsample^2 fewer tokens), upsampled back;
+            # full-resolution detail is kept by the residual path (cf. spatial-reduction attention, PVT)
+            ctx = self._mix(F.avg_pool2d(x, self.downsample, ceil_mode=True))
+            d = F.interpolate(ctx, size=x.shape[-2:], mode="bilinear", align_corners=False)
+        else:
+            d = self._mix(x)
+        if self.ffn is not None:
+            d = d + self.ffn(self.norm2(x + d))
+        return d
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x + self.delta(x)
+
+    def _mix(self, x: torch.Tensor) -> torch.Tensor:
+        """SSM token mixing: returns the residual branch (B, C, H, W)."""
         bsz, _, h, w = x.shape
         length, n, nh = h * w, self.d_state, self.heads
         u, z = self.in_proj(self.norm(x)).chunk(2, 1)
@@ -181,20 +215,19 @@ class SS2D(nn.Module):
 
         with no_autocast(x.device.type):
             u32, proj = u.float(), proj.float()
-            y = torch.zeros_like(u32)
+            w_k = 2 * n + nh
+            # all scan directions are processed as one batch (K*B sequences) -> one set of large matmuls
+            uk = torch.cat([_to_direction(u32, k, h, w) for k in range(self.k)], 0)  # (K*B, L, D)
+            pk = torch.cat([_to_direction(proj[..., k * w_k : (k + 1) * w_k], k, h, w) for k in range(self.k)], 0)
+            bk, ck, dtk = pk.split([n, n, nh], dim=-1)
+            dt = F.softplus(dtk + self.dt_bias.float().repeat_interleave(bsz, 0)[:, None, :])  # (K*B, L, H)
+            a = -torch.exp(self.A_log.float()).repeat_interleave(bsz, 0)[:, None, :] * dt
+            xk = (uk.view(self.k * bsz, length, nh, self.head_dim) * dt[..., None]).permute(0, 2, 1, 3)
+            yk = ssd_scan_bhlp(xk, a.transpose(1, 2), bk, ck, self.chunk)  # (K*B, H, L, P)
+            yk = yk.permute(0, 2, 1, 3).reshape(self.k * bsz, length, self.d_inner)
+            y = u32 * self.D.float()
             for k in range(self.k):
-                p = proj[..., k * (2 * n + nh) : (k + 1) * (2 * n + nh)]
-                uk, pk = _to_direction(u32, k, h, w), _to_direction(p, k, h, w)
-                bk, ck, dtk = pk.split([n, n, nh], dim=-1)
-                dt = F.softplus(dtk + self.dt_bias[k].float())  # (B, L, H)
-                a = -torch.exp(self.A_log[k].float()) * dt  # (B, L, H) log-decay
-                xk = uk.view(bsz, length, nh, self.head_dim) * dt[..., None]
-                yk = ssd_scan(xk, a, bk, ck, self.chunk).reshape(bsz, length, self.d_inner)
-                y = y + _from_direction(yk, k, h, w)
-            y = y + u32 * self.D.float()
+                y = y + _from_direction(yk[k * bsz : (k + 1) * bsz], k, h, w)
 
         y = self.out_norm(y.to(u.dtype)) * F.silu(z)
-        x = x + self.out_proj(y.transpose(1, 2).reshape(bsz, self.d_inner, h, w))
-        if self.ffn is not None:
-            x = x + self.ffn(self.norm2(x))
-        return x
+        return self.out_proj(y.transpose(1, 2).reshape(bsz, self.d_inner, h, w))

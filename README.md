@@ -94,6 +94,7 @@ bash scripts/smoke_test.sh
 ### Data
 
 ```bash
+python -m dtvd.data.download weights                                     # COCO checkpoints -> weights/
 python -m dtvd.data.download visdrone --out data/raw/visdrone            # direct download
 python -m dtvd.data.download uadetrac                                    # prints Kaggle instructions (also bdd100k, aicity)
 

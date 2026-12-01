@@ -27,7 +27,7 @@ W, H = 960, 540
 
 def _index_sequences(src: Path) -> dict[str, Path]:
     seqs = {}
-    for root, dirs, files in os.walk(src, followlinks=True):
+    for root, _dirs, files in os.walk(src, followlinks=True):
         name = os.path.basename(root)
         if name.startswith("MVI_") and any(f.endswith(".jpg") for f in files):
             seqs.setdefault(name, Path(root))

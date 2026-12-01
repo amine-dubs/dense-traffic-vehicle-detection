@@ -55,6 +55,8 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Agent rules: `A
 - [ ] Slides + demo video
 
 ## Log
+- 2026-12-01: review fixes: `.gitignore` hid `src/dtvd/data/` (fixed, fresh-clone smoke test), weights download
+  command, per-epoch gate (gamma) logging, title page filled in.
 - 2026-12-01: SS2D optimised (matmul SSD, batched directions, head_dim 64 / chunk 32, pooled P3 scan,
   delta/gate fast paths). Changes SS2D defaults -> applies to models trained from now on.
 - 2026-12-01: scaffold pushed; CPU smoke test passes end to end; VisDrone-val conversion verified visually.

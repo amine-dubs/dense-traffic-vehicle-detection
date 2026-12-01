@@ -132,7 +132,8 @@ def datasets_table(data_root: Path) -> str:
         if any(t in st.parent.name for t in ("tiny", "mini", "overfit")):
             continue
         d = json.loads(st.read_text())
-        for split, s in d["splits"].items():
+        order = {"train": 0, "val": 1, "test": 2}
+        for split, s in sorted(d["splits"].items(), key=lambda kv: order.get(kv[0], 9)):
             n = max(s["boxes"], 1)
             rows.append({"dataset": d.get("dataset") or st.parent.name, "split": split, "images": s["images"],
                          "boxes": s["boxes"], "bpi": s["boxes_per_image"], "classes": len(d["classes"]),
@@ -143,8 +144,8 @@ def datasets_table(data_root: Path) -> str:
     cols = [("dataset", "Dataset", "str", None), ("split", "Split", "str", None), ("classes", "Classes", "int", None),
             ("images", "Images", "int", None), ("boxes", "Boxes", "int", None), ("bpi", "Boxes/img", "f1", None),
             ("small", r"Small (\%)", "pct", None)]  # fmt: skip
-    return latex_table(df, cols, "Dataset statistics after conversion (vehicle classes; small: area $<32^2$ px).",
-                       "tab:datasets")  # fmt: skip
+    return latex_table(df, cols, "Dataset statistics after conversion (7 classes: vehicles only; 10: official label set; "
+                       "small: box area $<32^2$ px).", "tab:datasets")  # fmt: skip
 
 
 def main_table(df: pd.DataFrame, ds: str) -> str:

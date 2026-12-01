@@ -20,11 +20,12 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 - [ ] Supervisor approval of D1–D7 (email sent: yes/no, date)
 
 ## Phase 1: Data
-- [ ] Download VisDrone train/val/test-dev, convert (`vehicles` and `all`), `visualize` 20 images per split
+- [x] Download VisDrone train/val/test-dev, convert (`vehicles` 7 classes and `all` 10 classes), `visualize` 20 images per split
+  (6471 / 548 / 1610 images, matches the official sizes; labels checked by eye)
 - [ ] UA-DETRAC from Kaggle: convert with stride 10, visualize, check weather/occlusion subsets in `stats.json`
 - [ ] BDD100K registration → convert → check `splits/val_weather_*.txt`
 - [ ] AI City access request
-- [ ] Dataset statistics table (from `stats.json`) → thesis chapter 3
+- [ ] Dataset statistics table (from `stats.json`) → thesis chapter 3 (VisDrone rows generated; add UA-DETRAC, BDD100K)
 
 ## Phase 2: Baselines (E1) on Kaggle
 - [ ] After the first Kaggle run of `yolov8n-hybrid`, read `runs/.../gates.csv` (mean |gamma| per inserted block).
@@ -61,6 +62,8 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 - [ ] Slides + demo video
 
 ## Log
+- 2026-12-01: full VisDrone downloaded and converted; dataset table generated. Tool-specific notes kept local only,
+  history cleaned.
 - 2026-12-01: fixes: `.gitignore` hid `src/dtvd/data/` (fixed, fresh-clone smoke test), weights download
   command, per-epoch gate (gamma) logging, title page filled in.
 - 2026-12-01: SS2D optimised (matmul SSD, batched directions, head_dim 64 / chunk 32, pooled P3 scan,

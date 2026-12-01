@@ -1,7 +1,9 @@
-# data, weights and run outputs are never committed
-data/
-weights/
-runs/
+# data, weights and run outputs are never committed.
+# Patterns are anchored to the repo root with a leading "/" - an unanchored "data/" would also
+# ignore the source package src/dtvd/data/ (this happened once: keep the slashes).
+/data/
+/weights/
+/runs/
 *.pt
 *.onnx
 *.engine
@@ -14,4 +16,4 @@ __pycache__/
 build/
 dist/
 .venv/
-results/
+/results/

@@ -27,6 +27,12 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 - [ ] Dataset statistics table (from `stats.json`) → thesis chapter 3
 
 ## Phase 2: Baselines (E1) on Kaggle
+- [ ] After the first Kaggle run of `yolov8n-hybrid`, read `runs/.../gates.csv` (mean |gamma| per inserted block).
+  Rule: if gamma is still < ~0.05 after 20-30 epochs, the blocks are barely used. Then (a) give the inserted
+  modules a higher learning rate (separate optimizer group, to implement), or (b) start gamma at a small
+  nonzero value with `gamma_init: 0.01` in the model spec (already supported by the spec). Re-run and compare.
+  Note: with `optimizer: auto`, Ultralytics uses AdamW below 10,000 iterations and MuSGD above (100 epochs on
+  VisDrone-train is just above), and plain SGD-style steps shrink with the gradient, so gamma may move slowly.
 - [x] Overfit-50 test yolov8n-hybrid on CPU (mAP50 0.04 → 0.65 @ epoch 114, 416 px): learning works
 - [ ] Overfit-50 test for yolov8n (baseline) at 640 px on Kaggle
 - [ ] yolov8n, yolo11n on VisDrone (`gpu_t4.yaml`) and record GPU-hours per run

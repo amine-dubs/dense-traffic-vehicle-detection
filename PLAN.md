@@ -27,7 +27,8 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 - [ ] Dataset statistics table (from `stats.json`) → thesis chapter 3
 
 ## Phase 2: Baselines (E1) on Kaggle
-- [ ] Overfit-50 test for yolov8n and yolov8n-hybrid (mAP50 → ~1)
+- [x] Overfit-50 test yolov8n-hybrid on CPU (mAP50 0.04 → 0.65 @ epoch 114, 416 px): learning works
+- [ ] Overfit-50 test for yolov8n (baseline) at 640 px on Kaggle
 - [ ] yolov8n, yolo11n on VisDrone (`gpu_t4.yaml`) and record GPU-hours per run
 - [ ] yolo11s, rtdetr-l on VisDrone
 - [ ] same on UA-DETRAC

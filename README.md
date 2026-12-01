@@ -146,6 +146,20 @@ bash scripts/run_benchmark.sh data/processed/visdrone/data.yaml configs/experime
     yolov8n yolov8n-eca yolov8n-gc yolov8n-linattn yolov8n-ssm yolov8n-hybrid yolo11n
 ```
 
+### Prototype: traffic monitoring (counting, density, flow)
+
+```bash
+python -m dtvd.app.traffic --model runs/visdrone/yolov8n-hybrid/weights/best.pt --source traffic.mp4 \
+    --line 0,0.6,1,0.6 --roi "0.05,0.35;0.95,0.35;0.95,0.95;0.05,0.95" --out runs/app/demo
+```
+
+The prototype tracks vehicles (ByteTrack) in a video file, RTSP stream, webcam or frame folder (e.g. a
+UA-DETRAC sequence). It counts line crossings per class and direction. It also measures density as
+occupancy inside an ROI, with free / moderate / dense / congested levels to calibrate per camera, and
+flow in vehicles per minute. Outputs are `annotated.mp4`, `frames.csv`, `events.csv`, `summary.json` and `timeline.png`.
+It works with `.pt` and ONNX FP32/INT8 models. COCO weights also work, since vehicle classes are selected by name. With no
+traffic video at hand, `python -m dtvd.app.demo_video` makes a panning test clip from a still image.
+
 ---
 
 ## Repository layout
@@ -159,6 +173,7 @@ src/dtvd/eval/         COCO metrics, profiling, corruptions, robustness
 src/dtvd/train.py      Ultralytics trainer with hybrid models + PEFT
 src/dtvd/export.py     LoRA merge, ONNX, INT8 quantization
 src/dtvd/report.py     comparison tables
+src/dtvd/app/          traffic-monitoring prototype (tracking, counting, density, flow)
 notebooks/             Kaggle / Colab training notebook
 scripts/               smoke test, benchmark runner
 docs/EXPERIMENTS.md    research plan, ablations, thesis tables, timeline

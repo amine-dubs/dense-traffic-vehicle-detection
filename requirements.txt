@@ -12,6 +12,7 @@ psutil
 pycocotools
 tqdm
 tabulate
+lap>=0.5.12
 # Deployment / quantization
 onnx>=1.15
 onnxruntime>=1.17

@@ -45,7 +45,8 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Agent rules: `A
 - [ ] INT8 mixed vs full, FP16 GPU: AP / size / latency
 - [ ] Robustness: synthetic (rain/fog/night × 5) + real BDD/DETRAC subsets
 - [ ] Occlusion & scale analysis, qualitative figures
-- [ ] Demo: video inference script (counting / density) for the startup prototype
+- [x] Prototype `dtvd.app.traffic`: tracking, line counting, occupancy density, flow; CSV/JSON/video/chart
+- [ ] Record a real demo on a traffic video / UA-DETRAC sequence with the best trained model; calibrate density levels
 
 ## Phase 5: Report and defense
 - [ ] LaTeX report skeleton (Overleaf): figures/tables generated from `results/`

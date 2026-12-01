@@ -21,6 +21,7 @@ dependencies = [
     "pycocotools",
     "tqdm",
     "tabulate",
+    "lap>=0.5.12",  # tracker (prototype app)
 ]
 
 [project.optional-dependencies]

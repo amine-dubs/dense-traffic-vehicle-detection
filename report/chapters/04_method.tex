@@ -1,0 +1,89 @@
+\chapter{Proposed method}\label{ch:method}
+
+\section{Overview}
+The proposed detector keeps a COCO-pretrained lightweight YOLO detector (YOLOv8n or YOLO11n) and \emph{inserts}
+global-context modules at chosen layers:
+\begin{itemize}
+  \item a 2-D selective state space block (SS2D) after the backbone (stride 32), for long-range dependencies;
+  \item an SS2D block on the stride-8 detection input (P3), which carries small vehicles;
+  \item context-aware Global Context (GC) blocks on every detection input.
+\end{itemize}
+\todo{Architecture figure (backbone, neck, inserted blocks, head).}
+
+\section{Selective state space block (SS2D)}
+\paragraph{Selective SSM.} For a token sequence $x_1,\dots,x_L$ and each head, the hidden state
+$\h_t\in\R^{P\times N}$ evolves as
+\begin{equation}
+  \h_t = e^{\Delta_t A}\,\h_{t-1} + \Delta_t\, x_t\, B_t^\top, \qquad y_t = \h_t\, C_t + D\, x_t ,
+  \label{eq:ssm}
+\end{equation}
+where $A<0$ is a learned scalar per head (Mamba-2~\cite{dao2024mamba2}). The step $\Delta_t=\mathrm{softplus}(\cdot)$
+and the projections $B_t, C_t\in\R^N$ are computed from the input itself, which makes the model \emph{selective}
+(content-dependent memory)~\cite{gu2023mamba}.
+
+\paragraph{Chunked computation (SSD).} Unrolling \eqref{eq:ssm} gives $Y = (L \circ C B^\top)\,X$ with
+$L_{ij}=\exp\big(\sum_{k=j+1}^{i}\Delta_k A\big)$ for $i\ge j$ and $0$ otherwise. We split the sequence into chunks of
+length $Q$:
+\begin{itemize}
+  \item inside a chunk, this quadratic form is evaluated with matrix multiplications;
+  \item between chunks, only the $L/Q$ chunk states are propagated.
+\end{itemize}
+The cost is $O(L\,Q)$ instead of $O(L^2)$. Our implementation is pure PyTorch, so it runs on CPU and exports to
+ONNX. All scan directions are batched together; $Q=32$ and head dimension 64 were selected by CPU benchmarks.
+\todo{Algorithm box; cite the reference recurrence used in the unit tests.}
+
+\paragraph{2-D scanning.} Feature maps are flattened along $K\in\{2,4\}$ scan orders (rows and columns, forward and
+backward, following VMamba~\cite{liu2024vmamba}). The $K$ outputs are summed, so every position receives context
+from the whole image. On high-resolution maps (P3, $80\times80$ at 640~px), the scan runs on a $2\times$
+average-pooled grid and is upsampled back, similarly to spatial-reduction attention~\cite{wang2021pvt}. The
+residual path keeps full-resolution detail, and the scan sees $4\times$ fewer tokens.
+
+\section{Efficient attention and context-aware channel modules}
+\paragraph{Linear attention.} With feature map $\phi=\mathrm{ReLU}$~\cite{katharopoulos2020linear,cai2023efficientvit},
+\begin{equation}
+  o_n = \frac{\sum_m v_m\, \phi(k_m)^\top \phi(q_n)}{\sum_m \phi(k_m)^\top\phi(q_n)}
+      = \frac{\big(\sum_m v_m \phi(k_m)^\top\big)\,\phi(q_n)}{\big(\sum_m \phi(k_m)\big)^\top \phi(q_n)} ,
+\end{equation}
+which costs $O(N d^2)$ instead of $O(N^2 d)$.
+\paragraph{Global Context block.} $c=\sum_j \mathrm{softmax}_j(w^\top x_j)\,x_j$ and
+$y_i = x_i + W_2\,\mathrm{ReLU}(\mathrm{LN}(W_1 c))$~\cite{cao2019gcnet}: scene-level context at negligible cost.
+ECA~\cite{wang2020eca}, SE~\cite{hu2018se} and CBAM~\cite{woo2018cbam} are evaluated as alternatives.
+
+\section{Insertion without disturbing the pretrained detector}
+Each module $\mathcal{B}$ is attached after a layer through a forward hook, so no pretrained parameter is renamed.
+It is wrapped in a zero-initialised gate~\cite{bachlechner2021rezero}:
+\begin{equation}
+  y = x + \gamma \odot \big(\mathcal{B}(x) - x\big), \qquad \gamma\in\R^{C},\ \gamma_{\text{init}} = 0 .
+\end{equation}
+At initialisation the hybrid model is therefore \emph{exactly} the pretrained detector (verified by unit tests),
+which stabilises short fine-tuning runs. For efficiency, residual blocks are evaluated as $x+\gamma\odot\delta(x)$ and
+channel gates as $x\odot(1+\gamma\odot(w-1))$.
+
+\section{Parameter-efficient fine-tuning}
+In LoRA mode~\cite{hu2022lora} all pretrained weights are frozen. A low-rank adapter is added to each convolution of
+the chosen layers, after batch normalisation and before the activation:
+\begin{equation}
+  y = \sigma\big(\mathrm{BN}(W * x) + \tfrac{\alpha}{r}\, U * (D * x)\big),
+\end{equation}
+where $D$ is a $k\times k$ convolution to $r$ channels and $U$ is a zero-initialised $1\times1$ convolution.
+After BN is folded into $W$, the adapter merges \emph{exactly} into the fused kernel ($U$ is $1\times1$), so it has no
+inference cost. The inserted modules and the final prediction convolutions also train.
+\todo{Report the trainable-parameter share (from the training logs).}
+
+\section{Quantization}
+Models are exported to ONNX and quantized with static post-training quantization~\cite{jacob2018quant}:
+\begin{itemize}
+  \item QDQ format, per-channel INT8 weights and UINT8 activations;
+  \item min-max calibration on training images;
+  \item the box-decoding tail of the head stays FP32, and the SSM/attention blocks optionally do too (mixed precision).
+\end{itemize}
+
+\section{Evaluation protocol}
+\begin{itemize}
+  \item COCO AP@[.5:.95], AP$_{50}$ and AP$_{S/M/L}$, with maxDets=500 for dense scenes.
+  \item AP per occlusion level: ground truth of the other levels is set to \emph{ignore}.
+  \item Params, FLOPs (operator-level count, including matmuls), batch-1 latency and memory.
+  \item Paired latency overhead against the baseline, to cancel machine noise.
+  \item Robustness: mPC/rPC~\cite{michaelis2019robustness} over rain, fog and night at five severities, plus real
+        BDD100K and UA-DETRAC subsets.
+\end{itemize}

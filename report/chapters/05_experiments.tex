@@ -1,0 +1,41 @@
+\chapter{Experiments}\label{ch:experiments}
+\todo{Every number in this chapter comes from the generated tables and figures; the text only interprets them.}
+
+\section{Setup}
+\begin{itemize}
+  \item Input 640$\times$640, seed 0, COCO-pretrained initialisation.
+  \item Training on Kaggle/Colab GPUs \todo{GPU type, epochs, GPU-hours per run}.
+  \item Hyper-parameters in \texttt{configs/experiments/}; model specifications in \texttt{configs/models/}.
+\end{itemize}
+
+\section{Comparison with baselines}
+\gentable{main_visdrone}
+\gentable{main_uadetrac}
+\genfigure{pareto_visdrone.pdf}{Accuracy versus computational cost on VisDrone (baselines and proposed models).}{fig:pareto}
+\todo{Interpret: AP gain vs FLOPs/latency cost; where the hybrid sits on the Pareto front.}
+
+\section{Ablation study}
+\todo{One table per question: module type (ECA, GC, linear attention, SSM, hybrid), scan directions, state size,
+insertion point, P2 head. Generate with dtvd.report on the ablation runs.}
+
+\section{Computational overhead of the inserted modules}
+\gentable{overhead}
+\todo{Explain why latency overhead exceeds FLOPs overhead on CPU (memory-bound element-wise operations), and the
+effect of the optimisations (pooled scan, batched directions).}
+
+\section{Occlusion and scale analysis}
+\gentable{occlusion_visdrone}
+\todo{Does global context help partially and heavily occluded vehicles, and small vehicles (AP$_S$)?}
+
+\section{Parameter-efficient fine-tuning}
+\todo{Full fine-tuning vs frozen backbone vs LoRA ranks: AP vs trainable \% vs GPU-hours.}
+
+\section{Robustness to adverse conditions}
+\gentable{robustness_visdrone}
+\genfigure{robustness_visdrone.pdf}{AP versus corruption severity (rain, fog, night).}{fig:robustness}
+\genfigure[0.9\linewidth]{corruptions_visdrone.jpg}{Examples of simulated conditions (columns: clean, severity 1, 3, 5).}{fig:corruptions}
+\todo{Real subsets (BDD100K, UA-DETRAC night/rain) vs synthetic: do they agree?}
+
+\section{Discussion and limitations}
+\todo{Limits: short schedules on free GPUs, single seed for ablations, CPU latency as embedded proxy, synthetic
+weather realism, AI City label incompleteness.}

@@ -29,6 +29,8 @@ black -l 120 src tests
 | `src/dtvd/data/` | download, converters, `subset`, `visualize` |
 | `src/dtvd/eval/` | `coco` (accuracy), `profile` (efficiency), `corruptions` + `robustness` |
 | `src/dtvd/export.py`, `report.py` | ONNX/INT8, comparison tables |
+| `src/dtvd/app/` | traffic prototype (tracking, counting, density, flow) |
+| `src/dtvd/thesis.py`, `report/` | generated LaTeX tables/figures + thesis skeleton (`report/README.md` rules) |
 | `configs/models/*.yaml` | model specs (base + inserts + peft) |
 | `configs/experiments/*.yaml` | hyper-parameters per compute tier |
 

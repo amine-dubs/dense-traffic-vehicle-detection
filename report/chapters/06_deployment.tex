@@ -1,0 +1,19 @@
+\chapter{Deployment and prototype}\label{ch:deployment}
+
+\section{Quantization results}
+\gentable{quantization_visdrone}
+\todo{Size reduction, accuracy drop, latency gain; mixed vs full INT8.}
+
+\section{Traffic-monitoring prototype}
+The prototype (\texttt{python -m dtvd.app.traffic}) works on video files, RTSP streams, webcams or frame folders. It
+chains detection, ByteTrack tracking~\cite{zhang2022bytetrack} and three analytics:
+\begin{itemize}
+  \item \textbf{counting}: each track is counted once when its centre crosses a user-defined segment, per class and
+        direction;
+  \item \textbf{density}: occupancy (total box area divided by region-of-interest area), mapped to
+        free / moderate / dense / congested levels;
+  \item \textbf{flow}: vehicles per minute over a sliding window.
+\end{itemize}
+Outputs are an annotated video, per-frame CSV, crossing events, a JSON summary and a timeline chart.
+\todo{Screenshot of the annotated video and the timeline figure from a real traffic video; end-to-end FPS on
+CPU and GPU; density-level calibration.}

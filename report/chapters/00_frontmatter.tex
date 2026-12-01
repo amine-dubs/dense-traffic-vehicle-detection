@@ -1,0 +1,55 @@
+% ---------------------------------------------------------------- title page (adapt to your faculty's template)
+\begin{titlepage}
+\centering
+{\large People's Democratic Republic of Algeria\\Ministry of Higher Education and Scientific Research\par}
+\vspace{0.6cm}
+{\large \todo{University name}\\\todo{Faculty / Department}\par}
+\vspace{1.5cm}
+{\Large Final-Year Project (PFE) -- \todo{Degree, e.g. Master in Computer Science / Engineering degree}\par}
+\vspace{1.2cm}
+\rule{\linewidth}{0.6pt}\\[0.4cm]
+{\LARGE\bfseries Advanced Deep Learning Models for Real-Time Vehicle Detection in Dense Urban Traffic\par}
+\rule{\linewidth}{0.6pt}\\[1.2cm]
+{\large Presented by: \todo{Student name(s)}\par}
+\vspace{0.4cm}
+{\large Supervised by: \todo{Prof. Name}\par}
+\vfill
+{\large Jury: \todo{President, examiner(s)}\par}
+\vspace{0.8cm}
+{\large Academic year \todo{2026--2027}\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\chapter*{Acknowledgements}
+\todo{Acknowledgements.}
+
+\chapter*{Abstract}
+\todo{Write last (150--250 words): problem, approach (hybrid YOLO + linear-cost global context: SSM, efficient
+attention, context-aware channel modules), PEFT and quantization, datasets, main quantitative results (copy them
+from the generated tables), and the prototype.}
+
+\noindent\textbf{Keywords:} vehicle detection, dense traffic, YOLO, state space models, Mamba, efficient attention,
+parameter-efficient fine-tuning, quantization, robustness.
+
+\chapter*{R\'esum\'e}
+\todo{French abstract (translation of the abstract).}
+
+% Arabic abstract: requires XeLaTeX + polyglossia (or insert it as a PDF page). See report/README.md.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter*{List of abbreviations}
+\begin{tabular}{ll}
+AP & Average Precision (COCO protocol, IoU 0.50:0.95)\\
+FLOPs & Floating-point operations (reported as $2\times$MACs)\\
+FPS & Frames per second\\
+LoRA & Low-Rank Adaptation\\
+mPC / rPC & mean / relative Performance under Corruption\\
+PEFT & Parameter-Efficient Fine-Tuning\\
+PTQ & Post-Training Quantization\\
+SSM & State Space Model\\
+SSD & State Space Duality (Mamba-2 algorithm)\\
+YOLO & You Only Look Once\\
+\end{tabular}

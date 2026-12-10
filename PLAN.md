@@ -12,6 +12,14 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 - D5 Classes: vehicle classes only (`--classes vehicles`), plus the official full label set on VisDrone for SOTA comparison. ⏳
 - D6 Input 640 px, UA-DETRAC frame stride 10, maxDets 500, seed 0 (3 seeds for final table if GPU time allows).
 - D7 Embedded proxy: latency on 4 CPU threads + ONNX Runtime INT8 (no physical Jetson / Raspberry Pi). ⏳
+- D8 Licence: AGPL-3.0 (`LICENSE`), because we use Ultralytics. Decide the product route after the first results and
+  the incubator's legal advice: open the code, buy an Ultralytics Enterprise licence (quote needed), or switch to a
+  permissively licensed detector. If we stop using Ultralytics or buy a licence: delete or replace `LICENSE`, and
+  update the README licence section and the `pyproject.toml` classifier.
+- D9 The hybrid architecture is the research core of the thesis (see `docs/PROJECT.md`). Results are reported
+  honestly, including negative ones. The product uses the best configuration found.
+
+Project brief and objective coverage: `docs/PROJECT.md`.
 
 ## Phase 0: Setup ✅
 - [x] Package, configs, converters, training, eval, export, report, tests, smoke test

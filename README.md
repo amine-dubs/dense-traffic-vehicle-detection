@@ -195,8 +195,14 @@ tests/                 unit tests (SSD scan vs recurrence, identity-at-init, LoR
 
 `data/`, `weights/`, `runs/` and `results/` are git-ignored.
 
-## License note
+## License
 
-The pipeline builds on [Ultralytics](https://github.com/ultralytics/ultralytics) (AGPL-3.0). A
-commercial (startup) product that ships Ultralytics code or weights needs an Ultralytics Enterprise
-licence, or must be released under AGPL-3.0. Plan for this before deployment.
+Copyright (C) 2026 Bellatreche Mohamed Amine and Cherif Imane Ghizlane.
+
+This project is released under the **GNU Affero General Public License v3.0** (see `LICENSE`), because it builds on
+[Ultralytics](https://github.com/ultralytics/ultralytics) (AGPL-3.0). A commercial product that ships Ultralytics code
+or weights needs an Ultralytics Enterprise licence, or must be released under AGPL-3.0.
+
+If we stop using Ultralytics (for example by switching to a permissively licensed detector) or buy a commercial
+licence, the `LICENSE` file, this section and the `pyproject.toml` classifier must be reviewed: delete or replace
+them. See decision D8 in `PLAN.md`.

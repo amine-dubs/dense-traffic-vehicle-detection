@@ -1,6 +1,6 @@
 # Development notes
 
-Task list: `PLAN.md`. Pick up the first unchecked task unless you are given a specific one.
+Task list: `PLAN.md`. Project brief and objectives: `docs/PROJECT.md`. Pick up the first unchecked task unless you are given a specific one.
 
 ## Project
 Final-year (PFE) startup project: *Advanced Deep Learning Models for Real-Time Vehicle Detection in Dense
@@ -72,4 +72,5 @@ black -l 120 src tests
   Ultralytics auto-download: its online check uses DNS lookups that fail behind some proxies.
 - Inserted blocks start with gamma = 0 (ReZero), so their weights get no gradient until gamma moves.
   `runs/.../gates.csv` logs mean |gamma| per block per epoch: if the hybrid matches the baseline, check it first.
-- Ultralytics is AGPL-3.0. A commercial product needs an Enterprise licence or an AGPL release.
+- Ultralytics is AGPL-3.0, so the repository carries the AGPL-3.0 `LICENSE`. A commercial product needs an Enterprise
+  licence or an AGPL release. If we ever drop Ultralytics, delete or replace `LICENSE` (see D8 in `PLAN.md`).

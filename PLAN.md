@@ -3,7 +3,8 @@
 Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes: `docs/DEVELOPMENT.md`.
 
 ## Decisions (D) and assumptions (A) — pending supervisor confirmation where marked ⏳
-- D1 Compute: CPU for development, free cloud GPU (Kaggle/Colab) for training, dedicated GPU later. "Simulators" =
+- D1 Compute: CPU for development. The incubator offers a GPU for training (type unknown: ask for the model and
+  memory size); Kaggle/Colab free GPUs stay as the fallback. "Simulators" =
   cloud notebooks + synthetic weather corruptions + CPU/ONNX edge emulation. ⏳
 - D2 Base detectors: YOLOv8n / YOLO11n (nano scale) + COCO-pretrained weights; RT-DETR-L as transformer reference.
 - D3 Proposed model: SS2D after backbone + SS2D on P3 + GCBlock on P3/P4/P5 (`yolov8n-hybrid`).

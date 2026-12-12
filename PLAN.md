@@ -110,3 +110,5 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 - 2026-12-01: SS2D optimised (matmul SSD, batched directions, head_dim 64 / chunk 32, pooled P3 scan,
   delta/gate fast paths). Changes SS2D defaults -> applies to models trained from now on.
 - 2026-12-01: scaffold pushed; CPU smoke test passes end to end; VisDrone-val conversion verified visually.
+- 2026-12-12: Kaggle notebook: added an overfit-50 sanity cell (baseline and hybrid at 640 px), one model per session
+  (the 10.5 h cap per run does not fit two runs in a 12 h session), and a cell that shows `gates.csv` after the hybrid run.

@@ -21,15 +21,14 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
   honestly, including negative ones. The product uses the best configuration found.
 - D10 Storing the traffic numbers (forecasting feature): by default on the on-site computer, inside the client's network
   (counts, density, flow only; no video, no plates, no faces). The client owns the numbers and can export them at any time.
-  A small forecasting model is trained and run on that same computer, on the client's own numbers, so no data has to leave.
-  A central server on our side is used only with the client's written approval (contract clause: what is stored, who owns it,
-  how long, hosted in Algeria, anonymous aggregate numbers only) and after legal advice on law 18-07 and the rule on public
-  bodies' video systems. ⏳
-- D11 Data sharing is optional and paid for: a client who opts in sends us an anonymous export of the numbers about every
-  3 months (not only at the end of the licence, to avoid losing data and to learn early). In return the client gets a
-  discount on the licence fee, or a fixed payment. Size to decide with the cost model; the contract template keeps it as a
-  placeholder. We use the pooled numbers only to train and improve our own models, never to sell or to identify a client.
-  Clients who do not opt in keep the same service at the full price. ⏳
+  A small forecasting model is trained and run on that same computer, using only that client's own numbers. Data is never
+  pooled across clients. A central server on our side is used only with the client's written approval (what is stored, who
+  owns it, how long, hosted in Algeria) and after legal advice on law 18-07 and the rule on public bodies' video systems. ⏳
+- D11 Model optimisation option (client's own data only): the client can ask us to get the best possible model for their
+  site. We (a) tune the model already trained on their numbers, (b) train other model types and compare them with it on
+  held-out weeks, and keep the best. This runs on the site computer, so nothing leaves. If the client prefers, they send us
+  an export in writing; we use it only for their model, send the model back, and delete the export after an agreed time.
+  Any other use of a client's numbers (for example for other clients) needs a separate signed agreement. ⏳
 
 Project brief and objective coverage: `docs/PROJECT.md`.
 
@@ -84,22 +83,24 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 ## Phase 6: Forecasting feature (product only, after the pilot; not needed for the thesis)
 - [ ] Store the numbers: write counts, density level and flow per 1-minute bucket to a local SQLite file on the site
   computer (schema, retention period, backup); test with the output of `dtvd.app.traffic`
-- [ ] Export tool: one command that writes the stored numbers to CSV, with the client and site names removed (anonymous
-  ids only). The client can run it at any time (data belongs to the client, see D10)
+- [ ] Export tool: one command that writes the stored numbers to CSV. The client can run it at any time (data belongs to
+  the client, see D10)
 - [ ] Get data: forecasting needs weeks of continuous numbers from a pilot site. Until then, only test the code on
   public sequences. Do not report forecast accuracy from synthetic data
 - [ ] Baselines first: same hour last week, seasonal naive, then one simple model (for example gradient boosting on
   time-of-day / day-of-week features, or SARIMA). Metric: MAE and MAPE on held-out weeks
 - [ ] Small on-site model: retrain on the site computer (for example weekly) on that client's own numbers, CPU only. Keep it
   only if it beats the baselines on held-out weeks
-- [ ] Shared model: pool the anonymous exports of clients who opted in (D11) and train a better starting model for new
-  sites. Evaluate by training on some sites and testing on a site left out
-- [ ] Contract: licence and services template with an optional data-sharing annex (discount or payment, export about every
-  3 months, stop at any time, no sale of the data). Draft kept outside the repository. Review by the incubator's legal
+- [ ] Optimisation option (D11): a command that tunes the current model and trains the other candidate models on the same
+  client's numbers, compares them on held-out weeks, keeps the best and writes a short report for the client. Runs on
+  site by default
+- [ ] Contract: licence and services template with an optional annex for model optimisation on the client's own data
+  (on site, or by export with deletion afterwards). Template in `docs/contracts/`. Review by the incubator's legal
   adviser before use; check the software licence terms against D8
 - [ ] Client approval of where the numbers are stored before any data leaves the site network (D10)
-- [ ] Cost model: add an input "data-sharing discount" to `cost_revenue_model.xlsx` and show its effect on profit
-- [ ] Legal check: law 18-07 and the rule on public bodies' video systems, for the export and for any central storage
+- [ ] Cost model: decide whether optimisation is included in the licence or sold as an add-on, and add it to
+  `cost_revenue_model.xlsx`
+- [ ] Legal check: law 18-07 and the rule on public bodies' video systems, for exports and for any central storage
 
 ## Log
 - 2026-12-01: full VisDrone downloaded and converted; dataset table generated. Tool-specific notes kept local only,

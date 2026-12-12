@@ -14,7 +14,7 @@ def select_device(device: str | None = "auto") -> str:
     if device not in (None, "", "auto"):
         return str(device)
     if torch.cuda.is_available():
-        return "0" if torch.cuda.device_count() == 1 else ",".join(str(i) for i in range(torch.cuda.device_count()))
+        return "0"  # multi-GPU only on request: it drops the hybrid spec (see train.py)
     if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
         return "mps"
     return "cpu"

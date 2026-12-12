@@ -51,6 +51,8 @@ black -l 120 src tests
 ## Known pitfalls (learned the hard way, do not reintroduce)
 - Ultralytics' `_setup_train` re-enables `requires_grad` on every non-`freeze` layer. PEFT freezing is
   re-applied in the `on_pretrain_routine_end` callback in `train.py`. Don't "simplify" this away.
+- Multi-GPU (DDP) rebuilds the trainer in new processes and `hybrid_spec` is not passed on, so the hybrid silently
+  trains as the plain baseline. Train on one GPU; `train()` refuses hybrid and PEFT specs on several.
 - A relative `project=` path gets nested under `runs/detect/`. `train()` makes it absolute.
 - When pretrained weights load, Ultralytics widens the Detect class branch to the source head width. For
   architecture-level numbers, build specs **with** pretrained weights (as `eval/profile.py` does).

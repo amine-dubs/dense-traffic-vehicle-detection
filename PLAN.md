@@ -54,7 +54,7 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   Note: with `optimizer: auto`, Ultralytics uses AdamW below 10,000 iterations and MuSGD above (100 epochs on
   VisDrone-train is just above), and plain SGD-style steps shrink with the gradient, so gamma may move slowly.
 - [x] Overfit-50 test yolov8n-hybrid on CPU (mAP50 0.04 → 0.65 @ epoch 114, 416 px): learning works
-- [ ] Overfit-50 test for yolov8n (baseline) at 640 px on Kaggle
+- [x] Overfit-50 test for yolov8n (baseline) at 640 px on Kaggle (mAP50 0.83 @ epoch 150; repeat for the hybrid, see log)
 - [ ] yolov8n, yolo11n on VisDrone (`gpu_t4.yaml`) and record GPU-hours per run
 - [ ] yolo11s, rtdetr-l on VisDrone
 - [ ] same on UA-DETRAC
@@ -112,3 +112,6 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 - 2026-12-01: scaffold pushed; CPU smoke test passes end to end; VisDrone-val conversion verified visually.
 - 2026-12-12: Kaggle notebook: added an overfit-50 sanity cell (baseline and hybrid at 640 px), one model per session
   (the 10.5 h cap per run does not fit two runs in a 12 h session), and a cell that shows `gates.csv` after the hybrid run.
+- 2026-12-12: first Kaggle run on two T4: the multi-GPU launcher did not pass `hybrid_spec`, so the "hybrid" sanity run
+  was the plain baseline (same metrics and parameter count). Training now uses one GPU, and the notebook stops if the
+  hybrid does not have more parameters than the baseline. The hybrid sanity check at 640 px still has to pass.

@@ -98,6 +98,9 @@ def train(model: str, data: str, exp: str | None = None, overrides: dict | None 
         args["project"] = str(Path(args["project"]).resolve())  # Ultralytics would nest it under runs/detect/
 
     spec = load_spec(model) if model else {}
+    if "," in device and (spec.get("inserts") or spec.get("peft")):
+        # Ultralytics rebuilds the trainer in new processes for multi-GPU, and hybrid_spec does not go with it
+        raise ValueError(f"Hybrid and PEFT models train on one GPU only (got device={device!r}); use device=0.")
     if "rtdetr" in str(spec.get("base") or spec.get("pretrained") or resume or ""):
         # transformer SOTA baseline (RT-DETR, Zhao et al. CVPR 2024) via its own Ultralytics trainer
         from ultralytics import RTDETR

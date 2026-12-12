@@ -19,6 +19,11 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
   update the README licence section and the `pyproject.toml` classifier.
 - D9 The hybrid architecture is the research core of the thesis (see `docs/PROJECT.md`). Results are reported
   honestly, including negative ones. The product uses the best configuration found.
+- D10 Storing the traffic numbers (for the forecasting feature): by default on the on-site computer, inside the client's
+  network (counts, density, flow only; no video, no plates, no faces). A central server on our side is used only with the
+  client's written approval (contract clause: what is stored, who owns it, how long, hosted in Algeria, aggregate only)
+  and after legal advice on law 18-07 and the rule on public bodies' video systems. Training can be done per site, on the
+  site computer, so no central server is needed to start. ⏳
 
 Project brief and objective coverage: `docs/PROJECT.md`.
 
@@ -69,6 +74,17 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 - [ ] Verify every `% VERIFY` bib entry; write state of the art from papers actually read
 - [ ] Fill chapters: intro (local context), state of the art, experiments analysis, startup/BMC, conclusion
 - [ ] Slides + demo video
+
+## Phase 6: Forecasting feature (product only, after the pilot; not needed for the thesis)
+- [ ] Store the numbers: write counts, density level and flow per 1-minute bucket to a local SQLite file on the site
+  computer (schema, retention period, export to CSV); test with the output of `dtvd.app.traffic`
+- [ ] Get data: forecasting needs weeks of continuous numbers from a pilot site. Until then, only test the code on
+  public sequences. Do not report forecast accuracy from synthetic data
+- [ ] Baselines first: same hour last week, seasonal naive, then one simple model (for example gradient boosting on
+  time-of-day / day-of-week features, or SARIMA). Metric: MAE and MAPE on held-out weeks. Add a small neural model only
+  if it beats the baselines
+- [ ] Client approval of where the numbers are stored (see D10) before any data leaves the site network
+- [ ] Cost and legal check: extra storage / server cost in `cost_revenue_model.xlsx`, wording in the contract
 
 ## Log
 - 2026-12-01: full VisDrone downloaded and converted; dataset table generated. Tool-specific notes kept local only,

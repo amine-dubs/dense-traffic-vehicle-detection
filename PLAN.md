@@ -54,7 +54,8 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 - [ ] Dataset statistics table (from `stats.json`) → thesis chapter 3 (VisDrone rows generated; add UA-DETRAC, BDD100K)
 
 ## Phase 2: Baselines (E1) on Kaggle
-- [ ] After the first Kaggle run of `yolov8n-hybrid`, read `runs/.../gates.csv` (mean |gamma| per inserted block).
+- [x] After the first Kaggle run of `yolov8n-hybrid`, read `runs/.../gates.csv` (mean |gamma| per inserted block).
+  Done with option (b), see the 2026-12-13 log: the start value did not change the result. Option (a) not tried.
   Rule: if gamma is still < ~0.05 after 20-30 epochs, the blocks are barely used. Then (a) give the inserted
   modules a higher learning rate (separate optimizer group, to implement), or (b) start gamma at a small
   nonzero value with `gamma_init: 0.01` in the model spec (already supported by the spec). Re-run and compare.
@@ -136,3 +137,9 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 - 2026-12-13: the robustness step took over 2 h. It computes the per-occlusion and per-class scores for every condition
   and uses neither.
 - 2026-12-13: added `yolov8n-hybrid-g001` (same modules, gates start at 0.01) to test the Phase 2 gamma rule.
+- 2026-12-13: trained `yolov8n-hybrid-g001` 100 epochs on VisDrone vehicles (one T4, seed 0). The Kaggle session was
+  replaced after epoch 32 and the run was resumed from `last.pt`. AP 0.2198 (hybrid started at 0: 0.2213, yolov8n:
+  0.2206). Gates at epoch 100 are close to the first hybrid's: backbone SS2D 0.15, P3 SS2D 0.29, P3 GCBlock 0.13,
+  P4 GCBlock 0.048, P5 GCBlock 0.025. So the start value is not why the P4 and P5 gates stay low. AP on large objects
+  differs by 0.035 between the two hybrids (0.513 and 0.478), so differences of that size on one seed mean little.
+  Speed and weather runs were not repeated. Results and weights are in Version 8 of the Kaggle notebook output.

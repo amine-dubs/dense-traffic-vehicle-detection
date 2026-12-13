@@ -15,6 +15,9 @@ Inputs (all produced by the pipeline):
     results/<ds>/robustness.csv / _summary.csv     -> tables/robustness_<ds>.tex, figures/robustness_<ds>.pdf
     results/<ds>/export_int8.json  (dtvd.export)   -> tables/quantization_<ds>.tex
     results/**/overhead*.csv       (dtvd.eval.overhead) -> tables/overhead.tex
+    results/<ds>/curves/<model>.csv (a run's results.csv) -> tables/training_<ds>.tex
+    results/<ds>/gates/<model>.csv  (a run's gates.csv)   -> tables/gates_<ds>.tex
+Folders named pilot* hold short pilot runs: they get no main table.
 """
 
 from __future__ import annotations
@@ -62,6 +65,8 @@ def _fmt(v, kind: str) -> str:
         return f"{float(v):.1f}"
     if kind == "f2":
         return f"{float(v):.2f}"
+    if kind == "f3":
+        return f"{float(v):.3f}"
     if kind == "int":
         return f"{int(v):,}".replace(",", "\\,")
     return tex_escape(v)
@@ -219,6 +224,37 @@ def overhead_table(df: pd.DataFrame) -> str:
                        "tab:overhead")  # fmt: skip
 
 
+def training_table(curves: dict[str, pd.DataFrame], ds: str) -> str:
+    """Validation mAP during training, from each run's Ultralytics results.csv: last epoch and best epoch."""
+    rows = []
+    for model, c in curves.items():
+        c = c.rename(columns=lambda s: s.strip())
+        best = c["metrics/mAP50-95(B)"].idxmax()
+        rows.append({"model": model, "epochs": int(c["epoch"].iloc[-1]), "last": c["metrics/mAP50-95(B)"].iloc[-1],
+                     "last50": c["metrics/mAP50(B)"].iloc[-1], "best": c["metrics/mAP50-95(B)"][best],
+                     "best_epoch": int(c["epoch"][best])})  # fmt: skip
+    cols = [("model", "Model", "str", None), ("epochs", "Epochs", "int", None),
+            ("last", "mAP$_{50:95}$ last", "pct", "max"), ("last50", "mAP$_{50}$ last", "pct", None),
+            ("best", "mAP$_{50:95}$ best", "pct", None), ("best_epoch", "Best epoch", "int", None)]  # fmt: skip
+    return latex_table(
+        pd.DataFrame(rows), cols, f"Validation mAP (\\%) during training on {tex_escape(ds)}.", f"tab:training_{ds}",
+        "Ultralytics validation metrics on the validation split, as logged after each epoch (not the COCO evaluation).",
+    )  # fmt: skip
+
+
+def gates_table(gates: dict[str, pd.DataFrame], ds: str) -> str:
+    """Mean |gamma| of every inserted block after the last epoch, from each run's gates.csv."""
+    blocks = list(dict.fromkeys(c for g in gates.values() for c in g.columns if c != "epoch"))
+    rows = [{"model": m, "epoch": int(g["epoch"].iloc[-1]), **g.iloc[-1][[c for c in blocks if c in g]].to_dict()}
+            for m, g in gates.items()]  # fmt: skip
+    cols = [("model", "Model", "str", None), ("epoch", "Epoch", "int", None)]
+    cols += [(b, tex_escape(b.split("#")[0].replace(".", " ")), "f3", None) for b in blocks]
+    return latex_table(
+        pd.DataFrame(rows), cols, f"Mean $|\\gamma|$ of each inserted block after the last epoch on {tex_escape(ds)}.",
+        f"tab:gates_{ds}", "L$k$: layer index the block is attached to (9: backbone end, 15/18/21: P3/P4/P5).",
+    )  # fmt: skip
+
+
 def _model_name(s) -> str:
     p = Path(str(s))
     if p.suffix in {".pt", ".onnx"} and p.parent.name == "weights":
@@ -316,9 +352,12 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
                 w(f"occlusion_{ds}.tex", t)
             if pareto_figure(df, ds, fdir / f"pareto_{ds}.pdf"):
                 written.append(f"figures/pareto_{ds}.pdf")
-        else:
+        elif not ds.startswith("pilot"):  # pilots only have training curves
             w(f"main_{ds}.tex", pending(f"Accuracy and efficiency on {tex_escape(ds)}.", f"tab:main_{ds}",
                                         "run scripts/run_benchmark.sh then python -m dtvd.report"))  # fmt: skip
+        for sub, name, table in (("curves", "training", training_table), ("gates", "gates", gates_table)):
+            if runs := {p.stem: pd.read_csv(p) for p in sorted((d / sub).glob("*.csv"))}:
+                w(f"{name}_{ds}.tex", table(runs, ds))
         if (d / "robustness_summary.csv").exists():
             w(f"robustness_{ds}.tex", robustness_table(pd.read_csv(d / "robustness_summary.csv"), ds))
         if (d / "robustness.csv").exists() and robustness_figure(

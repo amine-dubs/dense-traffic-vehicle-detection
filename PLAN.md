@@ -73,6 +73,8 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   Next: 10-epoch pilot on VisDrone with `gpu_t4_pilot10.yaml` for `yolov8n-hybrid` (control), `yolov8n-hybrid-groups`
   and `yolov8n-hybrid-groups-lr10` (about 15 min each); compare mAP50-95 and `gates.csv` at epoch 10, check that the
   ×10 run is stable. Then one 100-epoch run of the better setting (about 2.3 h) and compare with yolov8n.
+  Pilot done (see log): no AP difference at epoch 10, x10 opens the gates most and is stable. Next: the 100-epoch run
+  of `yolov8n-hybrid-groups-lr10` on VisDrone, then fill the todo at the end of `sec:training_inserted` in chapter 5.
 - [ ] eca / gc / linattn / ssm ablations
 - [ ] directions, d_state, insertion point sensitivity
 - [ ] p2 variant, yolo11n-hybrid
@@ -172,3 +174,12 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   about twice as fast as the new ones with x10, so the new groups may open the gates more slowly on real data too;
   the pilot has to show it. CPU forward + backward, batch 4, 640 px: yolov8n 1397 ms, yolov8n-hybrid 1751 ms;
   backbone SS2D 108 ms, P3 SS2D 78 ms, the three GCBlocks 31 ms in total.
+- 2026-12-13: 10-epoch pilot on VisDrone vehicles (`gpu_t4_pilot10.yaml`, one T4, seed 0, about 17 min per hybrid run).
+  Validation mAP50-95 at epoch 10: yolov8n-hybrid 0.197, yolov8n-hybrid-groups 0.195, yolov8n-hybrid-groups-lr10
+  0.196, yolov8n 0.196, so no difference beyond one-seed noise. Gates at epoch 10 (L9 SS2D, L15 SS2D, L15/L18/L21
+  GCBlock): hybrid 0.013 / 0.017 / 0.030 / 0.011 / 0.004; groups x1 0.004 / 0.004 / 0.017 / 0.002 / 0.0001;
+  groups x10 0.045 / 0.086 / 0.073 / 0.014 / 0.001. The x10 run is stable (training losses match the hybrid's).
+  Results in Version 10 of the Kaggle notebook output and in `results/pilot_visdrone/` (local, not tracked).
+- 2026-12-13: `dtvd.report` merged `<model>_coco.json` and `<model>_last_coco.json` into one row, and the last
+  checkpoint overwrote the best. Last checkpoints now get their own row, `<model> (last)` (test added). The UA-DETRAC
+  comparison table on Kaggle (Version 9) showed the last-checkpoint AP under the model name.

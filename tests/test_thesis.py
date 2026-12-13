@@ -43,3 +43,30 @@ def test_generate_skips_smoke_and_writes_placeholders(tmp_path):
     assert "tables/main_visdrone.tex" in files and not any("smoke" in f for f in files)
     assert "Pending" in (tmp_path / "report" / "tables" / "main_visdrone.tex").read_text()
     assert "VisDrone" in (tmp_path / "report" / "tables" / "datasets.tex").read_text()
+
+
+def _training_files(d, model, maps, gates):
+    """Write a run's Ultralytics results.csv (as curves/<model>.csv) and gates.csv (as gates/<model>.csv)."""
+    (d / "curves").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {"epoch": range(1, len(maps) + 1), "metrics/mAP50(B)": [m + 0.1 for m in maps], "metrics/mAP50-95(B)": maps}
+    ).to_csv(d / "curves" / f"{model}.csv", index=False)
+    if gates:
+        (d / "gates").mkdir(exist_ok=True)
+        rows = [{"epoch": e + 1, "L9.SS2D#0": g, "L15.GCBlock#1": g / 2} for e, g in enumerate(gates)]
+        pd.DataFrame(rows).to_csv(d / "gates" / f"{model}.csv", index=False)
+
+
+def test_generate_writes_training_and_gate_tables_without_a_pending_main_table_for_pilots(tmp_path):
+    res = tmp_path / "results"
+    pilot = res / "pilot_visdrone"
+    _training_files(pilot, "yolov8n", [0.10, 0.20, 0.15], None)
+    _training_files(pilot, "yolov8n-hybrid-groups", [0.11, 0.18, 0.19], [0.01, 0.02, 0.03])
+    files = generate(res, tmp_path / "data", tmp_path / "report")
+    assert "tables/main_pilot_visdrone.tex" not in files
+    training = (tmp_path / "report" / "tables" / "training_pilot_visdrone.tex").read_text()
+    # last epoch 15.0 / best 20.0 at epoch 2 for yolov8n; last = best = 19.0 at epoch 3 for the hybrid
+    assert "yolov8n & 3 & 15.0 & 25.0 & 20.0 & 2" in training
+    assert "yolov8n-hybrid-groups (ours) & 3 & \\textbf{19.0}" in training
+    gates = (tmp_path / "report" / "tables" / "gates_pilot_visdrone.tex").read_text()
+    assert "yolov8n-hybrid-groups (ours) & 3 & 0.030 & 0.015" in gates and "L9 SS2D" in gates

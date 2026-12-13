@@ -1,0 +1,15 @@
+\begin{table}[htbp]
+\centering\small
+\caption{Robustness on visdrone: AP (\%) under synthetic corruptions (mean over severities) and on real adverse-condition subsets ($^{r}$).}
+\label{tab:rob_visdrone}
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & Clean & mPC & rPC (\%) & fog & night & rain \\
+\midrule
+yolov8n & \textbf{22.1} & 13.8 & 62.4 & 14.3 & \textbf{12.5} & 14.4 \\
+yolov8n-hybrid (ours) & \textbf{22.1} & \textbf{13.9} & 62.6 & \textbf{14.6} & 12.4 & \textbf{14.5} \\
+yolo11n & 21.8 & 13.8 & \textbf{63.2} & \textbf{14.6} & 12.3 & 14.4 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\footnotesize mPC: mean AP over corruptions and severities; rPC = mPC / clean AP (Michaelis et al.).
+\end{table}

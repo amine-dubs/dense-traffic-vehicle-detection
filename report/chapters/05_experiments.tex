@@ -14,6 +14,52 @@
 \genfigure{pareto_visdrone.pdf}{Accuracy versus computational cost on VisDrone (baselines and proposed models).}{fig:pareto}
 \todo{Interpret: AP gain vs FLOPs/latency cost; where the hybrid sits on the Pareto front.}
 
+\todo{Draft. Rewrite in your own words.}
+On VisDrone (Table~\ref{tab:main_visdrone}) the hybrid and yolov8n have the same AP once rounded, and the hybrid with
+gates started at 0.01 is a little lower. The hybrid has more parameters and FLOPs, and it is slower on both the CPU
+and the GPU. All runs use one seed, so we do not read anything into differences of a few tenths of a point. The two
+hybrids differ more than that on large objects, and they only differ by the start value of the gates.
+
+On UA-DETRAC (Table~\ref{tab:main_uadetrac}) the best checkpoint of the hybrid looks clearly better than the best
+checkpoint of yolov8n. We do not count this as a result. The test sequences are also the validation set in our setup,
+so the best checkpoint was chosen on the data we score. The gain also comes almost only from the rare class
+\texttt{others}; the hybrid is lower on car, bus and van \todo{per-class table to generate}. The final checkpoints,
+marked ``(last)'', were not chosen on the test set, and there yolov8n is ahead. A fair comparison needs a validation
+split taken from the training sequences.
+
+\section{Training the inserted blocks}\label{sec:training_inserted}
+\todo{Draft. Rewrite in your own words.}
+Each inserted block starts with $\gamma = 0$, so at the start the hybrid computes the same output as the pretrained
+detector. We log the mean $|\gamma|$ of each block after every epoch. Tables~\ref{tab:gates_visdrone}
+and~\ref{tab:gates_uadetrac} give the values at the end of the first runs. The SS2D block on P3 opened the most and
+the GCBlocks on P4 and P5 stayed almost closed. Starting the gates at 0.01 instead of 0 gave nearly the same end
+values, so the start value is not why the P4 and P5 blocks stay small.
+\gentable{gates_visdrone}
+\gentable{gates_uadetrac}
+
+What surprised us is that the end values are almost the same on VisDrone and on UA-DETRAC, two datasets with
+different cameras, classes and object sizes. If each block opened as much as it is useful, we would expect the two
+datasets to give different values. This led us to look at the optimizer. We found that the gates and the SSM rates
+were treated as weight matrices by MuSGD (Section~\ref{sec:optim_groups}). We have not proved that this is the cause.
+It is a hypothesis that the next runs test.
+
+We then ran a short pilot on VisDrone: 10 epochs, with MuSGD and the same learning rate named explicitly, so that the
+short run uses the same optimizer as the 100-epoch runs. We compared four models: yolov8n, the hybrid with the
+Ultralytics groups (the first setting), the hybrid with its own groups at the base learning rate, and the same with
+ten times the learning rate for the inserted blocks. Table~\ref{tab:training_pilot_visdrone} gives the validation mAP
+after the last epoch and Table~\ref{tab:gates_pilot_visdrone} the gates.
+\gentable{training_pilot_visdrone}
+\gentable{gates_pilot_visdrone}
+
+The four models end within a few tenths of a point of each other after 10 epochs, which is within the noise of one
+seed. The gates change much more. With their own groups at the base learning rate, the gates open more slowly than
+with the first setting; we saw the same thing in a small CPU test before the pilot. With ten times the learning rate
+the two SS2D gates and the P3 GCBlock gate open several times faster than with the first setting, but the P5 GCBlock
+gate ends even lower. Training stayed stable: the per-epoch training losses are almost the same as for the first
+setting.
+So the optimizer settings decide how far the gates move, but in 10 epochs this did not change the accuracy.
+\todo{Add the 100-epoch run of the chosen setting when it is done, and say whether larger gates help in the end.}
+
 \section{Ablation study}
 \todo{One table per question: module type (ECA, GC, linear attention, SSM, hybrid), scan directions, state size,
 insertion point, P2 head. Generate with dtvd.report on the ablation runs.}

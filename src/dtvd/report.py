@@ -21,6 +21,8 @@ import pandas as pd
 
 def _model_key(s: str) -> str:
     p = Path(str(s))
+    if p.name == "last.pt":  # final checkpoint, kept apart from best.pt of the same run
+        return f"{p.parent.parent.name} (last)"
     if p.name in {"best.pt", "last.pt", "best.onnx"} or p.suffix in {".pt", ".onnx"} and p.parent.name == "weights":
         return p.parent.parent.name
     return p.stem

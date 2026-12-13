@@ -59,6 +59,25 @@ At initialisation the hybrid model is therefore \emph{exactly} the pretrained de
 which stabilises short fine-tuning runs. For efficiency, residual blocks are evaluated as $x+\gamma\odot\delta(x)$ and
 channel gates as $x\odot(1+\gamma\odot(w-1))$.
 
+\subsection{Optimizer settings for the inserted blocks}\label{sec:optim_groups}
+\todo{Draft. Rewrite in your own words. Add a citation for Muon / MuSGD that you have read.}
+We train with the Ultralytics engine. With \texttt{optimizer: auto} it picks MuSGD for our 100-epoch runs, because
+they have more than 10\,000 iterations. MuSGD combines SGD with Muon, which replaces the update of a weight matrix by
+an orthogonalised version of it. Ultralytics decides which tensors go to Muon by their shape: every 2-D or 4-D
+tensor. It also applies weight decay to every tensor that is not a bias or the weight of a PyTorch normalisation
+layer. Our gates $\gamma$ are stored with shape $(1, C, 1, 1)$ and the SSM rates of SS2D ($A$ in log form and the
+step bias of $\Delta$) with shape (directions, heads). So in our first runs they were treated as weight matrices:
+orthogonalised and pulled towards zero. For a $1\times C$ gate, the orthogonalised step only keeps the direction of
+the gradient, so the gate moves by the same amount at every step, whatever the size of the gradient.
+
+We noticed this after the first runs, because the gates ended at almost the same values on two different datasets
+(Section~\ref{sec:training_inserted}). We then added an option that gives the inserted blocks two optimizer groups of
+their own. The weights of their convolutions and linear layers keep the same treatment as the rest of the detector
+(Muon and weight decay). Everything else (gates, SSM rates, the skip weight $D$, normalisation parameters and biases)
+gets plain momentum SGD without weight decay. Both groups can also use a larger learning rate than the pretrained
+layers, through a factor \texttt{lr\_mult}, because the inserted blocks start from random values. Models trained
+without this option keep the Ultralytics groups, so the first runs can be reproduced.
+
 \section{Parameter-efficient fine-tuning}
 In LoRA mode~\cite{hu2022lora} all pretrained weights are frozen. A low-rank adapter is added to each convolution of
 the chosen layers, after batch normalisation and before the activation:

@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+\centering\small
+\caption{Accuracy and efficiency on visdrone (COCO AP in \%, 640$\times$640, batch 1).}
+\label{tab:main_visdrone}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Params (M) & GFLOPs & AP & AP$_{50}$ & AP$_S$ & CPU-4 (ms) & FPS (GPU) \\
+\midrule
+yolo11n & \textbf{2.60} & \textbf{6.4} & 21.8 & 34.8 & 10.5 & 100.5 & 129.0 \\
+yolov8n-hybrid-g001 (ours) & -- & -- & 22.0 & 35.6 & 10.6 & -- & -- \\
+yolov8n-hybrid (ours) & 3.43 & 9.0 & \textbf{22.1} & 35.6 & 10.5 & 110.6 & 84.8 \\
+yolov8n & 3.13 & 8.7 & \textbf{22.1} & \textbf{35.8} & \textbf{10.9} & \textbf{95.0} & \textbf{129.2} \\
+\bottomrule
+\end{tabular}
+\par\smallskip\footnotesize AP: COCO AP@[.5:.95] with maxDets=500. Best value per column in bold.
+\end{table}

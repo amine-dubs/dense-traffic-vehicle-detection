@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+\centering\small
+\caption{Accuracy and efficiency on uadetrac (COCO AP in \%, 640$\times$640, batch 1).}
+\label{tab:main_uadetrac}
+\begin{tabular}{lrrrrr}
+\toprule
+Model & Params (M) & GFLOPs & AP & AP$_{50}$ & AP$_S$ \\
+\midrule
+yolov8n-hybrid (ours) & -- & -- & \textbf{45.0} & \textbf{63.7} & 8.1 \\
+yolov8n-hybrid (last) (ours) & -- & -- & 38.0 & 54.9 & 9.3 \\
+yolov8n & -- & -- & 41.6 & 59.6 & \textbf{10.5} \\
+yolov8n (last) & -- & -- & 39.5 & 56.2 & 9.4 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\footnotesize AP: COCO AP@[.5:.95] with maxDets=500. Best value per column in bold.
+\end{table}

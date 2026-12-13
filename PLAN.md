@@ -30,20 +30,27 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
   an export in writing; we use it only for their model, send the model back, and delete the export after an agreed time.
   Any other use of a client's numbers (for example for other clients) needs a separate signed agreement. ⏳
 
+- D12 Supervisor's direction (12 Dec 2026): work with the public benchmark datasets first (VisDrone, UA-DETRAC, BDD100K).
+  Do not ask outside people or bodies for real-case video until we can show a promising model.
+
 Project brief and objective coverage: `docs/PROJECT.md`.
 
 ## Phase 0: Setup ✅
 - [x] Package, configs, converters, training, eval, export, report, tests, smoke test
 - [x] Kaggle/Colab notebook
 - [x] Developer notes / PLAN.md
-- [ ] Supervisor approval of D1–D7 (email sent: yes/no, date)
+- [ ] Supervisor approval of D1–D7 (email sent; first reply 12 Dec 2026 gives D12, no answer on D1–D7 yet)
 
 ## Phase 1: Data
 - [x] Download VisDrone train/val/test-dev, convert (`vehicles` 7 classes and `all` 10 classes), `visualize` 20 images per split
   (6471 / 548 / 1610 images, matches the official sizes; labels checked by eye)
-- [ ] UA-DETRAC from Kaggle: convert with stride 10, visualize, check weather/occlusion subsets in `stats.json`
-- [ ] BDD100K registration → convert → check `splits/val_weather_*.txt`
-- [ ] AI City access request
+- [ ] UA-DETRAC from Kaggle: convert with stride 10, visualize, check weather/occlusion subsets in `stats.json`.
+  12 Dec: converted on Kaggle CPU (`notebooks/prepare_uadetrac.ipynb`): 60 train sequences / 8232 images / 62086 boxes,
+  40 test sequences / 5625 images / 68401 boxes; 4 images checked by eye; weather subsets add up. Occlusion not checked yet.
+- [ ] BDD100K (no sign-up needed on the official download page; a Kaggle mirror also exists) → convert → check
+  `splits/val_weather_*.txt`. Licence: free for educational, research and not-for-profit use only, so check dataset
+  licences before the product uses weights trained on them
+- [ ] AI City: per its dataset-access page no request form is needed any more; download the tracks when we need them
 - [ ] Dataset statistics table (from `stats.json`) → thesis chapter 3 (VisDrone rows generated; add UA-DETRAC, BDD100K)
 
 ## Phase 2: Baselines (E1) on Kaggle
@@ -55,12 +62,12 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   VisDrone-train is just above), and plain SGD-style steps shrink with the gradient, so gamma may move slowly.
 - [x] Overfit-50 test yolov8n-hybrid on CPU (mAP50 0.04 → 0.65 @ epoch 114, 416 px): learning works
 - [x] Overfit-50 test for yolov8n (baseline) at 640 px on Kaggle (mAP50 0.83 @ epoch 150; repeat for the hybrid, see log)
-- [ ] yolov8n, yolo11n on VisDrone (`gpu_t4.yaml`) and record GPU-hours per run
+- [x] yolov8n, yolo11n on VisDrone (`gpu_t4.yaml`) and record GPU-hours per run (about 1.7 h each on one T4, see log)
 - [ ] yolo11s, rtdetr-l on VisDrone
 - [ ] same on UA-DETRAC
 
 ## Phase 3: Hybrid + ablations (E2, E3)
-- [ ] yolov8n-hybrid on VisDrone, compare with E1
+- [x] yolov8n-hybrid on VisDrone, compare with E1 (no clear gain on seed 0, see log)
 - [ ] eca / gc / linattn / ssm ablations
 - [ ] directions, d_state, insertion point sensitivity
 - [ ] p2 variant, yolo11n-hybrid
@@ -115,3 +122,17 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 - 2026-12-12: first Kaggle run on two T4: the multi-GPU launcher did not pass `hybrid_spec`, so the "hybrid" sanity run
   was the plain baseline (same metrics and parameter count). Training now uses one GPU, and the notebook stops if the
   hybrid does not have more parameters than the baseline. The hybrid sanity check at 640 px still has to pass.
+- 2026-12-12: overfit-50 at 640 px passed for both on one T4 (150 epochs): yolov8n mAP50 0.873 (3,139,445 parameters),
+  yolov8n-hybrid 0.853 (3,439,276 parameters).
+- 2026-12-12: `time: 10.5` in `gpu_t4.yaml` made Ultralytics ignore `epochs: 100` and plan 585 epochs. Removed, with a
+  test. Started yolov8n, yolov8n-hybrid and yolo11n on VisDrone (100 epochs each) in an interactive Kaggle session.
+- 2026-12-13: yolov8n, yolov8n-hybrid and yolo11n trained 100 epochs each on VisDrone vehicles (one T4, one seed), then
+  accuracy, speed and synthetic weather runs. Weights and `results/visdrone/` are in the Kaggle notebook output
+  (not yet copied into the repo). About 1.7 h, 2.3 h and 1.7 h of training (read from the session clock).
+  Hybrid AP is within 0.001 of yolov8n and slower. Gates at epoch 100: P3 SS2D 0.29, backbone SS2D 0.13, P3 GCBlock
+  0.13, P4 GCBlock 0.048, P5 GCBlock 0.026, so the Phase 2 gamma rule applies to the P4 and P5 blocks.
+- 2026-12-13: `run_benchmark.sh` treated a cut run as finished because `best.pt` exists from the first epoch. It now
+  resumes it (test added).
+- 2026-12-13: the robustness step took over 2 h. It computes the per-occlusion and per-class scores for every condition
+  and uses neither.
+- 2026-12-13: added `yolov8n-hybrid-g001` (same modules, gates start at 0.01) to test the Phase 2 gamma rule.

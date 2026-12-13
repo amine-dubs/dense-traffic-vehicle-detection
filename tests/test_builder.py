@@ -5,7 +5,7 @@ import pytest
 import torch
 from ultralytics.nn.tasks import DetectionModel
 
-from dtvd.models.builder import apply_inserts, build_hybrid, gate_summary, layer_info
+from dtvd.models.builder import REPO_ROOT, apply_inserts, build_hybrid, gate_summary, layer_info
 from dtvd.models.peft import ConvLoRA, apply_freeze, apply_lora, merge_lora
 
 INSERTS = [
@@ -91,3 +91,13 @@ def test_gate_summary(base):
     g = gate_summary(m)
     assert len(g) == 6 and all(v == 0.0 for v in g.values())
     assert "L9.SS2D#0" in g and "L15.GCBlock#1" in g
+
+
+def test_g001_spec_is_the_hybrid_with_every_gate_started_open():
+    specs = REPO_ROOT / "configs" / "models"
+    plain, _ = build_hybrid(specs / "yolov8n-hybrid.yaml", load_pretrained=False, verbose=False)
+    opened, spec = build_hybrid(specs / "yolov8n-hybrid-g001.yaml", load_pretrained=False, verbose=False)
+    assert spec["name"] == "yolov8n-hybrid-g001"
+    assert list(gate_summary(opened)) == list(gate_summary(plain))
+    assert set(gate_summary(plain).values()) == {0.0}
+    assert list(gate_summary(opened).values()) == pytest.approx([0.01] * 5)

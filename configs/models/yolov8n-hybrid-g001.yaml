@@ -1,0 +1,18 @@
+# yolov8n-hybrid with the residual gates started at 0.01 instead of 0 (Phase 2 gamma rule in PLAN.md):
+# with gamma_init = 0 the P4/P5 GCBlocks ended training almost unused. Same modules and places otherwise.
+# The model is no longer identical to the pretrained baseline at the first step.
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}
+    gamma_init: 0.01
+  - module: SS2D
+    after: p3
+    args: {d_state: 16, expand: 1.0, directions: 2, downsample: 2}   # scan on a 40x40 grid (4x fewer tokens)
+    gamma_init: 0.01
+  - module: GCBlock
+    after: neck_outputs
+    args: {ratio: 0.25}
+    gamma_init: 0.01

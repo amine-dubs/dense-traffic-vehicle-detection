@@ -1,7 +1,7 @@
-# Free cloud GPU (Kaggle T4/P100, Colab T4: ~15 GB). Kaggle sessions stop after 12 h -> `time` caps the run
-# so it finishes cleanly (Ultralytics adapts the LR schedule); resume with --resume .../last.pt if needed.
+# Free cloud GPU (Kaggle T4/P100, Colab T4: ~15 GB). Kaggle sessions stop after 12 h: if a run is cut, resume it
+# with --resume .../last.pt. Do not add `time` here: Ultralytics then ignores `epochs` and trains until the time
+# is up, so every model gets a different number of epochs.
 epochs: 100
-time: 10.5          # hours; remove on a dedicated GPU
 imgsz: 640
 batch: 32           # use -1 for auto-batch
 device: auto

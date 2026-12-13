@@ -103,7 +103,7 @@ def test_g001_spec_is_the_hybrid_with_every_gate_started_open():
     assert list(gate_summary(opened).values()) == pytest.approx([0.01] * 5)
 
 
-@pytest.mark.parametrize("name, lr_mult", [("yolov8n-hybrid-groups", 1), ("yolov8n-hybrid-groups-lr10", 10)])
+@pytest.mark.parametrize("name, lr_mult", [("yolov8n-hybrid-groups", 1), ("yolov8n-hybrid-groups-lr3", 3), ("yolov8n-hybrid-groups-lr10", 10)])
 def test_optimizer_group_specs_are_the_hybrid_with_an_optim_section(name, lr_mult):
     specs = REPO_ROOT / "configs" / "models"
     plain = load_spec(specs / "yolov8n-hybrid.yaml")

@@ -73,8 +73,9 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   Next: 10-epoch pilot on VisDrone with `gpu_t4_pilot10.yaml` for `yolov8n-hybrid` (control), `yolov8n-hybrid-groups`
   and `yolov8n-hybrid-groups-lr10` (about 15 min each); compare mAP50-95 and `gates.csv` at epoch 10, check that the
   ×10 run is stable. Then one 100-epoch run of the better setting (about 2.3 h) and compare with yolov8n.
-  Pilot done (see log): no AP difference at epoch 10, x10 opens the gates most and is stable. Next: the 100-epoch run
-  of `yolov8n-hybrid-groups-lr10` on VisDrone, then fill the todo at the end of `sec:training_inserted` in chapter 5.
+  Pilot done (see log): no AP difference at epoch 10, x10 opens the gates most and is stable. The 100-epoch x10 run
+  diverged at epoch 15 (see the 2026-12-14 log). Next: 100-epoch run of `yolov8n-hybrid-groups-lr3` (x3), then
+  fill the todo at the end of `sec:training_inserted` in chapter 5 (the failed x10 run is a result to report too).
 - [ ] eca / gc / linattn / ssm ablations
 - [ ] directions, d_state, insertion point sensitivity
 - [ ] p2 variant, yolo11n-hybrid
@@ -180,6 +181,14 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   GCBlock): hybrid 0.013 / 0.017 / 0.030 / 0.011 / 0.004; groups x1 0.004 / 0.004 / 0.017 / 0.002 / 0.0001;
   groups x10 0.045 / 0.086 / 0.073 / 0.014 / 0.001. The x10 run is stable (training losses match the hybrid's).
   Results in Version 10 of the Kaggle notebook output and in `results/pilot_visdrone/` (local, not tracked).
+- 2026-12-14: 100-epoch run of `yolov8n-hybrid-groups-lr10` on VisDrone (`gpu_t4.yaml`, MuSGD from `optimizer: auto`)
+  failed. mAP50-95 was 0.192 at epoch 14, then the losses were NaN at epochs 15-16 and mAP stayed at 0. Stopped at
+  epoch 18. The weights are finite, but the BatchNorm `running_var` of layer 12 (a neck block with no inserted module)
+  is exactly 0 in the epoch-18 checkpoint, so activations grow about 30x per BN and reach 1e19 at P5 (finite in FP32,
+  NaN in the FP16 validation). The SS2D rates grew large (dt_bias up to 6.8, A_log up to 2.7). The first bad step
+  probably came from the x10 learning rate while it was still near its peak (the 10-epoch pilot had decayed by
+  epoch 10); not proven. Checkpoints are in `runs/visdrone/yolov8n-hybrid-groups-lr10/` on Kaggle (epoch10.pt,
+  epoch15.pt, last.pt). About 50 min of GPU time used.
 - 2026-12-13: `dtvd.report` merged `<model>_coco.json` and `<model>_last_coco.json` into one row, and the last
   checkpoint overwrote the best. Last checkpoints now get their own row, `<model> (last)` (test added). The UA-DETRAC
   comparison table on Kaggle (Version 9) showed the last-checkpoint AP under the model name.

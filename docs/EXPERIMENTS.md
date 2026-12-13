@@ -36,7 +36,7 @@ YOLOv8n, YOLO11n, YOLO11s and RT-DETR-L on VisDrone and UA-DETRAC.
 | E2e | vary `directions` (1/2/4), `d_state` (8/16/32), insertion point (backbone_end / p3 / all) | design sensitivity |
 | E2f | `yolov8n-p2-hybrid` | stride-4 head for tiny vehicles: AP_S gain vs FLOPs |
 | E2g | `yolo11n-hybrid` | Does it transfer to a newer base detector? |
-| E2h | `yolov8n-hybrid-groups`, `yolov8n-hybrid-groups-lr10` | Do the inserted blocks learn more with optimizer settings of their own (no weight decay and no Muon on gates and SSM rates, ×10 learning rate)? Pilot first with `gpu_t4_pilot10.yaml` |
+| E2h | `yolov8n-hybrid-groups`, `yolov8n-hybrid-groups-lr3`, `yolov8n-hybrid-groups-lr10` | Do the inserted blocks learn more with optimizer settings of their own (no weight decay and no Muon on gates and SSM rates, ×10 learning rate)? Pilot first with `gpu_t4_pilot10.yaml` |
 
 → Table 2 (ablation), and Figure 1: accuracy vs. GFLOPs and accuracy vs. CPU latency (Pareto front).
 

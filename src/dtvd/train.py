@@ -23,6 +23,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+import torch
 from ultralytics.models.yolo.detect import DetectionTrainer
 from ultralytics.nn.tasks import DetectionModel
 from ultralytics.utils import LOGGER, RANK
@@ -86,6 +87,12 @@ def _log_gates_callback(trainer):
         if new:
             fh.write("epoch," + ",".join(gates) + "\n")
         fh.write(f"{trainer.epoch + 1}," + ",".join(f"{v:.6f}" for v in gates.values()) + "\n")
+
+
+def unfinished(last_pt: str | Path) -> bool:
+    """True if a run's last.pt still has epochs to train (Ultralytics stores epoch = -1 once a run has ended)."""
+    ckpt = torch.load(last_pt, map_location="cpu", weights_only=False)
+    return 0 < ckpt["epoch"] + 1 < ckpt["train_args"]["epochs"]
 
 
 def train(model: str, data: str, exp: str | None = None, overrides: dict | None = None, resume: str | None = None):

@@ -5,8 +5,8 @@
 #   scripts/run_benchmark.sh data/processed/visdrone/data.yaml configs/experiments/gpu_t4.yaml \
 #       yolov8n yolov8n-eca yolov8n-gc yolov8n-linattn yolov8n-ssm yolov8n-hybrid yolo11n
 #
-# Already-trained models (runs/<dataset>/<model>/weights/best.pt exists) are skipped, so the script
-# can be re-run in a new Kaggle/Colab session to continue where the last one stopped.
+# The script can be re-run in a new Kaggle/Colab session to continue where the last one stopped: finished
+# models are skipped and a cut one (last.pt with epochs left) is resumed.
 # Environment: IMGSZ (640), THREADS (CPU threads for edge-emulation profiling, 4), SEVERITIES ("1 3 5").
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,13 +19,17 @@ W=()
 for M in "$@"; do
     SPEC=configs/models/$M.yaml
     BEST=$RUNS/$M/weights/best.pt
-    if [ ! -f "$BEST" ]; then
-        if [ -f "$RUNS/$M/weights/last.pt" ]; then
-            python -m dtvd.train --resume "$RUNS/$M/weights/last.pt"
-        else
-            python -m dtvd.train --model "$SPEC" --data "$DATA" --exp "$EXP" --set name=$M project=$RUNS exist_ok=True
-        fi
+    LAST=$RUNS/$M/weights/last.pt
+    STATE=new
+    if [ -f "$LAST" ]; then  # a cut run has a best.pt too, so ask the checkpoint whether epochs are left
+        STATE=$(python -c 'import sys; from dtvd.train import unfinished; print("cut" if unfinished(sys.argv[1]) else "done")' "$LAST" | tail -n 1)
+    elif [ -f "$BEST" ]; then
+        STATE=done
     fi
+    case $STATE in
+        cut*) python -m dtvd.train --resume "$LAST" ;;
+        new*) python -m dtvd.train --model "$SPEC" --data "$DATA" --exp "$EXP" --set name=$M project=$RUNS exist_ok=True ;;
+    esac
     [ -f "$OUT/${M}_coco.json" ] || python -m dtvd.eval.coco --model "$BEST" --data "$DATA" --imgsz $IMGSZ --out "$OUT/${M}_coco.json"
     W+=("$BEST")
 done

@@ -23,6 +23,7 @@ A model spec (configs/models/*.yaml) looks like::
       - module: ECA
         after: neck_outputs
     peft: {mode: lora, rank: 8, layers: neck}
+    optim: {lr_mult: 10}        # optional: own optimizer groups for the inserted blocks (train.regroup_inserted)
 """
 
 from __future__ import annotations

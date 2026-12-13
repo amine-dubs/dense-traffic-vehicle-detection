@@ -1,0 +1,22 @@
+# 10-epoch pilot on one free cloud GPU, to compare training settings before spending a 100-epoch run on one.
+# Use its numbers to choose what to run next, not in the thesis tables.
+# With 10 epochs, optimizer=auto would pick AdamW (fewer than 10,000 iterations), while the 100-epoch runs on
+# VisDrone and UA-DETRAC get MuSGD. So MuSGD is named here with what auto sets for those runs: lr0 0.01 and bias
+# warmup from 0 (the momentum ends at the `momentum` default after warmup in both cases).
+epochs: 10
+imgsz: 640
+batch: 32
+device: auto
+amp: true
+workers: 4
+cache: false
+close_mosaic: 2     # last 20 % of the epochs without mosaic, as close_mosaic 10 does in a 100-epoch run
+cos_lr: true
+patience: 30
+seed: 0
+deterministic: true
+save_period: 5
+plots: false
+optimizer: MuSGD
+lr0: 0.01
+warmup_bias_lr: 0.0

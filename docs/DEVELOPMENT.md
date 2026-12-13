@@ -25,7 +25,7 @@ black -l 120 src tests
 | `src/dtvd/models/modules/` | plug-in modules; every module maps (B,C,H,W)->(B,C,H,W), first arg = channels |
 | `src/dtvd/models/builder.py` | attaches modules to YOLO layers by forward hook, zero-init residual gate |
 | `src/dtvd/models/peft.py` | LoRA (`ConvLoRA`), freezing rules, `merge_lora` |
-| `src/dtvd/train.py` | `HybridTrainer` (Ultralytics subclass) + CLI |
+| `src/dtvd/train.py` | `HybridTrainer` (Ultralytics subclass), optimizer groups of the inserted blocks, CLI |
 | `src/dtvd/data/` | download, converters, `subset`, `visualize` |
 | `src/dtvd/eval/` | `coco` (accuracy), `profile` (efficiency), `corruptions` + `robustness` |
 | `src/dtvd/export.py`, `report.py` | ONNX/INT8, comparison tables |
@@ -72,6 +72,12 @@ black -l 120 src tests
   test with `PYTHONPATH=/tmp/x/src`): local working copies hide missing files.
 - Pretrained weights come from `python -m dtvd.data.download weights` (into `weights/`). Do not rely on
   Ultralytics auto-download: its online check uses DNS lookups that fail behind some proxies.
+- With `optimizer: auto`, Ultralytics picks MuSGD above 10,000 iterations (100 epochs on VisDrone or UA-DETRAC) and
+  AdamW below. MuSGD sends every 2-D or 4-D tensor to Muon and decays every weight that is not a bias or a torch norm
+  weight, so the (1, C, 1, 1) gates and the (directions, heads) SSM rates of the inserted blocks were orthogonalised
+  and decayed. An `optim:` section in the model spec gives the inserted blocks their own groups (`regroup_inserted`
+  in `train.py`); specs without it keep the Ultralytics groups, so earlier runs stay reproducible. A short run that
+  must behave like the 100-epoch runs has to name `optimizer: MuSGD` (see `gpu_t4_pilot10.yaml`).
 - Inserted blocks start with gamma = 0 (ReZero), so their weights get no gradient until gamma moves.
   `runs/.../gates.csv` logs mean |gamma| per block per epoch: if the hybrid matches the baseline, check it first.
 - Ultralytics is AGPL-3.0, so the repository carries the AGPL-3.0 `LICENSE`. A commercial product needs an Enterprise

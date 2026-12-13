@@ -5,7 +5,7 @@ import pytest
 import torch
 from ultralytics.nn.tasks import DetectionModel
 
-from dtvd.models.builder import REPO_ROOT, apply_inserts, build_hybrid, gate_summary, layer_info
+from dtvd.models.builder import REPO_ROOT, apply_inserts, build_hybrid, gate_summary, layer_info, load_spec
 from dtvd.models.peft import ConvLoRA, apply_freeze, apply_lora, merge_lora
 
 INSERTS = [
@@ -101,3 +101,12 @@ def test_g001_spec_is_the_hybrid_with_every_gate_started_open():
     assert list(gate_summary(opened)) == list(gate_summary(plain))
     assert set(gate_summary(plain).values()) == {0.0}
     assert list(gate_summary(opened).values()) == pytest.approx([0.01] * 5)
+
+
+@pytest.mark.parametrize("name, lr_mult", [("yolov8n-hybrid-groups", 1), ("yolov8n-hybrid-groups-lr10", 10)])
+def test_optimizer_group_specs_are_the_hybrid_with_an_optim_section(name, lr_mult):
+    specs = REPO_ROOT / "configs" / "models"
+    plain = load_spec(specs / "yolov8n-hybrid.yaml")
+    spec = load_spec(specs / f"{name}.yaml")
+    assert spec.pop("optim") == {"lr_mult": lr_mult}
+    assert {k: v for k, v in spec.items() if k != "name"} == {k: v for k, v in plain.items() if k != "name"}

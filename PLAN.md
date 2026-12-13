@@ -65,10 +65,14 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 - [x] Overfit-50 test for yolov8n (baseline) at 640 px on Kaggle (mAP50 0.83 @ epoch 150; repeat for the hybrid, see log)
 - [x] yolov8n, yolo11n on VisDrone (`gpu_t4.yaml`) and record GPU-hours per run (about 1.7 h each on one T4, see log)
 - [ ] yolo11s, rtdetr-l on VisDrone
-- [ ] same on UA-DETRAC
+- [ ] same on UA-DETRAC (yolov8n and yolov8n-hybrid done, see the 2026-12-13 log; the others not yet)
 
 ## Phase 3: Hybrid + ablations (E2, E3)
 - [x] yolov8n-hybrid on VisDrone, compare with E1 (no clear gain on seed 0, see log)
+- [ ] Optimizer groups for the inserted blocks (E2h, Phase 2 option (a)): code and specs done (see the 2026-12-13 log).
+  Next: 10-epoch pilot on VisDrone with `gpu_t4_pilot10.yaml` for `yolov8n-hybrid` (control), `yolov8n-hybrid-groups`
+  and `yolov8n-hybrid-groups-lr10` (about 15 min each); compare mAP50-95 and `gates.csv` at epoch 10, check that the
+  ×10 run is stable. Then one 100-epoch run of the better setting (about 2.3 h) and compare with yolov8n.
 - [ ] eca / gc / linattn / ssm ablations
 - [ ] directions, d_state, insertion point sensitivity
 - [ ] p2 variant, yolo11n-hybrid
@@ -143,3 +147,28 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   P4 GCBlock 0.048, P5 GCBlock 0.025. So the start value is not why the P4 and P5 gates stay low. AP on large objects
   differs by 0.035 between the two hybrids (0.513 and 0.478), so differences of that size on one seed mean little.
   Speed and weather runs were not repeated. Results and weights are in Version 8 of the Kaggle notebook output.
+- 2026-12-13: trained yolov8n and yolov8n-hybrid on UA-DETRAC (stride 10, car/bus/van/others, one T4, seed 0). Both
+  stopped early (patience 30): yolov8n after 56 epochs (best 26, 1.4 h), the hybrid after 60 (best 30, 2.2 h).
+  The test sequences are also the validation set, so the best checkpoint is picked on the data that is scored.
+  Best checkpoint: AP 0.450 for the hybrid and 0.416 for yolov8n. This is not a real gain. It comes only from
+  `others` (0.357 against 0.164; 1,701 of 68,401 test boxes). The hybrid is lower on car (0.565 / 0.575), bus
+  (0.532 / 0.550) and van (0.346 / 0.374). Final checkpoint: AP 0.380 for the hybrid and 0.395 for yolov8n, with
+  `others` at 0.10 for both. Ultralytics mAP50-95 averaged over epochs 10-56: 0.416 and 0.412.
+  Result files and weights are in Version 9 of the Kaggle notebook output (`results/uadetrac/`, `*_last_coco.json`
+  are the final checkpoints).
+- 2026-12-13: after an early stop, `gates.csv` gets one extra row (epoch 61 for a 60-epoch run).
+- 2026-12-13: the hybrid's optimizer settings. With `optimizer: auto`, the 100-epoch runs on VisDrone and UA-DETRAC
+  use MuSGD, which sends every 2-D or 4-D tensor to Muon and decays every weight that is not a bias or a torch norm
+  weight. So the (1, C, 1, 1) gates and the SSM rates A_log and dt_bias of the inserted blocks were orthogonalised
+  like weight matrices and pulled towards zero, and D and the LayerNorm2d scales were decayed. For a 1 x C gate,
+  the Muon step has a fixed size whatever the gradient, so the gate values may follow the learning-rate schedule more
+  than the usefulness of each block. This could explain why they end at almost the same values on VisDrone and
+  UA-DETRAC (P3 SS2D 0.29 and 0.28, P5 GCBlock 0.025 and 0.022); not tested. Added an optional `optim:` section to
+  the model spec (`regroup_inserted` in `train.py`): gates, SSM rates, D, norms and biases of the inserted blocks get
+  no weight decay and plain momentum SGD, their conv/linear weights keep Muon, and all of them get `lr_mult` times
+  the learning rate. New specs `yolov8n-hybrid-groups` (x1) and `yolov8n-hybrid-groups-lr10` (x10), and the pilot
+  config `gpu_t4_pilot10.yaml`. Specs without `optim:` keep the old groups. Checked on CPU with a synthetic dataset
+  (48 images, no pretrained weights, 3 epochs): training and resuming work. There, the old groups opened the gates
+  about twice as fast as the new ones with x10, so the new groups may open the gates more slowly on real data too;
+  the pilot has to show it. CPU forward + backward, batch 4, 640 px: yolov8n 1397 ms, yolov8n-hybrid 1751 ms;
+  backbone SS2D 108 ms, P3 SS2D 78 ms, the three GCBlocks 31 ms in total.

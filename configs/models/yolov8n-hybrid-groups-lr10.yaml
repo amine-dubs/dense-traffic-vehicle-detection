@@ -1,0 +1,17 @@
+# yolov8n-hybrid-groups with 10x the learning rate for the inserted blocks (Phase 2 option (a) in PLAN.md).
+# The inserted blocks start from random values while the rest of the detector starts from COCO weights. With MuSGD
+# and lr0 = 0.01, the Muon part of their update becomes 0.1 x 0.2 = 0.02, the usual Muon rate for training from
+# scratch. Same modules, places and optimizer groups as yolov8n-hybrid-groups.
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}
+  - module: SS2D
+    after: p3
+    args: {d_state: 16, expand: 1.0, directions: 2, downsample: 2}   # scan on a 40x40 grid (4x fewer tokens)
+  - module: GCBlock
+    after: neck_outputs
+    args: {ratio: 0.25}
+optim: {lr_mult: 10}

@@ -62,6 +62,8 @@ PEFT modes (`dtvd.models.peft`): `none`, `freeze_backbone`, or `lora`. LoRA for 
 | `yolov8n`, `yolo11n`, `yolo11s`, `rtdetr-l` | baselines (CNN and transformer SOTA) |
 | `yolov8n-eca`, `-gc`, `-linattn`, `-ssm` | single-mechanism ablations |
 | `yolov8n-hybrid` | **proposed**: SS2D (backbone end + P3) + GC (all scales) |
+| `yolov8n-hybrid-g001` | proposed, residual gates started at 0.01 instead of 0 |
+| `yolov8n-hybrid-groups`, `-groups-lr10` | proposed, inserted blocks in optimizer groups of their own (no weight decay and no Muon on gates and SSM rates; ×1 or ×10 learning rate) |
 | `yolov8n-hybrid-lora` | proposed + LoRA PEFT (≈12 % trainable parameters) |
 | `yolov8n-p2-hybrid` | extra stride-4 head for tiny vehicles |
 | `yolo11n-hybrid` | hybrid modules on YOLO11n |

@@ -1,0 +1,19 @@
+# yolov8n-hybrid with optimizer groups of its own for the inserted blocks. Same modules and places.
+# Ultralytics' MuSGD (picked by optimizer=auto above 10,000 iterations) sends every 2-D or 4-D tensor to Muon and
+# gives weight decay to every weight that is not a bias or a torch norm weight. So the (1, C, 1, 1) gates and the
+# (directions, heads) SSM rates A_log and dt_bias were orthogonalised like weight matrices and pulled towards zero.
+# With the optim section, the gates, SSM rates, D, norms and biases of the inserted blocks get no weight decay and
+# plain momentum SGD; their conv/linear weights keep Muon and weight decay (see regroup_inserted in train.py).
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}
+  - module: SS2D
+    after: p3
+    args: {d_state: 16, expand: 1.0, directions: 2, downsample: 2}   # scan on a 40x40 grid (4x fewer tokens)
+  - module: GCBlock
+    after: neck_outputs
+    args: {ratio: 0.25}
+optim: {lr_mult: 1}

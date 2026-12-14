@@ -1,0 +1,4 @@
+# Baseline for the P2 variant: yolov8n with an extra stride-4 (P2) detection level, no inserted blocks.
+# COCO weights transfer to all layers that keep their shapes; the new P2 layers train from scratch.
+base: yolov8n-p2.yaml
+pretrained: yolov8n.pt

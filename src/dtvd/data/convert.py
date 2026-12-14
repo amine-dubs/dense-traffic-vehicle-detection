@@ -34,6 +34,7 @@ def main():
     ap.add_argument("--out", required=True, help="output dataset folder")
     ap.add_argument("--classes", choices=["all", "vehicles", "single"], help="class preset (dataset default if unset)")
     ap.add_argument("--stride", type=int, help="video datasets: keep 1 frame every N (default 10)")
+    ap.add_argument("--val-every", type=int, help="uadetrac: every N-th train sequence becomes the val split")
     ap.add_argument("--no-mask-ignored", action="store_true", help="do not grey out annotated 'ignore' regions")
     ap.add_argument("--image-mode", default="symlink", choices=["symlink", "hardlink", "copy"])
     ap.add_argument("--roi-mask", action="store_true", help="aicity: grey out pixels outside the camera ROI")
@@ -50,6 +51,8 @@ def main():
         kw["classes"] = a.classes
     if a.dataset in {"uadetrac", "aicity"} and a.stride:
         kw["stride"] = a.stride
+    if a.dataset == "uadetrac" and a.val_every:
+        kw["val_every"] = a.val_every
     if a.dataset in {"visdrone", "uadetrac"}:
         kw["mask_ignored"] = not a.no_mask_ignored
     if a.dataset == "aicity":

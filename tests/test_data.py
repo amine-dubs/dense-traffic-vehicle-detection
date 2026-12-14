@@ -66,6 +66,22 @@ def test_uadetrac(tmp_path):
     assert (out / "splits" / "test_weather_night.txt").exists()
 
 
+def test_uadetrac_val_from_train_sequences(tmp_path):
+    for n in range(1, 5):
+        seq = tmp_path / "raw" / "Insight-MVT_Annotation_Train" / f"MVI_0000{n}"
+        _img(seq / "img00001.jpg", 960, 540)
+        xml = tmp_path / "raw" / "DETRAC-Train-Annotations-XML" / f"MVI_0000{n}.xml"
+        xml.parent.mkdir(parents=True, exist_ok=True)
+        xml.write_text(f"""<sequence name="MVI_0000{n}"><sequence_attribute camera_state="stable" sence_weather="sunny"/>
+            <frame density="0" num="1"><target_list/></frame></sequence>""")
+    out = tmp_path / "out"
+    data = yaml.safe_load(uadetrac.convert(tmp_path / "raw", out, stride=10, val_every=2).read_text())
+    assert data["train"] == "images/train" and data["val"] == "images/val"
+    # whole sequences go to val (every 2nd train sequence, sorted), never single frames
+    assert sorted(p.stem for p in (out / "labels" / "val").glob("*.txt")) == ["MVI_00002_img00001", "MVI_00004_img00001"]
+    assert sorted(p.stem for p in (out / "labels" / "train").glob("*.txt")) == ["MVI_00001_img00001", "MVI_00003_img00001"]
+
+
 def test_bdd100k(tmp_path):
     _img(tmp_path / "raw" / "images" / "100k" / "val" / "x.jpg", 1280, 720)
     lbl = tmp_path / "raw" / "labels" / "det_20" / "det_val.json"

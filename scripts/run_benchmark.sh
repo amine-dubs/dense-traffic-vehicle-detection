@@ -7,11 +7,13 @@
 #
 # The script can be re-run in a new Kaggle/Colab session to continue where the last one stopped: finished
 # models are skipped and a cut one (last.pt with epochs left) is resumed.
-# Environment: IMGSZ (640), THREADS (CPU threads for edge-emulation profiling, 4), SEVERITIES ("1 3 5").
+# Environment: IMGSZ (640), THREADS (CPU threads for edge-emulation profiling, 4), SEVERITIES ("1 3 5"),
+# TAG (suffix for the runs/ and results/ folders, e.g. _1024 for runs at another input size),
+# ACCURACY_ONLY (1: skip the speed and weather steps, which take hours).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DATA=$1; EXP=$2; shift 2
-DS=$(basename "$(dirname "$DATA")")
+DS=$(basename "$(dirname "$DATA")")${TAG:-}
 IMGSZ=${IMGSZ:-640}; THREADS=${THREADS:-4}; SEVERITIES=${SEVERITIES:-"1 3 5"}
 RUNS=runs/$DS; OUT=results/$DS; mkdir -p "$OUT"
 
@@ -34,8 +36,10 @@ for M in "$@"; do
     W+=("$BEST")
 done
 
+if [ "${ACCURACY_ONLY:-0}" != 1 ]; then
 python -m dtvd.eval.profile "${W[@]}" --imgsz $IMGSZ --out "$OUT/profile_gpu.csv" || true          # GPU if present
 python -m dtvd.eval.profile "${W[@]}" --imgsz $IMGSZ --device cpu --threads $THREADS --out "$OUT/profile_cpu${THREADS}.csv"
 python -m dtvd.eval.robustness --models "${W[@]}" --data "$DATA" --severities $SEVERITIES --imgsz $IMGSZ \
     --out "$OUT/robustness.csv"
+fi
 python -m dtvd.report --results "$OUT" --runs "$RUNS"

@@ -6,7 +6,9 @@ indexes the source folder, so any layout works as long as it contains:
 * the XML annotations (``DETRAC-Train-Annotations-XML/MVI_xxxxx.xml`` and the Test equivalent), and
 * per-sequence image folders ``.../MVI_xxxxx/img00001.jpg``.
 
-The split is taken from the XML folder name (``Train`` -> train, ``Test`` -> test, used as val).
+The split is taken from the XML folder name (``Train`` -> train, ``Test`` -> test). By default the test split is
+also used as val. With ``--val-every N``, every N-th training sequence (sorted by name) becomes a val split of whole
+sequences, so the best checkpoint is not picked on the test set.
 Consecutive frames are nearly identical (25 fps), so ``--stride`` (default 10) subsamples frames;
 this also keeps CPU / free-GPU experiments tractable.
 """
@@ -34,6 +36,11 @@ def _index_sequences(src: Path) -> dict[str, Path]:
     return seqs
 
 
+def _is_test(xml: Path, src: Path) -> bool:
+    """Test annotations have 'test' in a folder name below the source root (not above it)."""
+    return "test" in str(xml.relative_to(src).parent).lower()
+
+
 def _occlusion_ratio(target, x1, y1, x2, y2) -> float:
     occ = target.find("occlusion")
     if occ is None:
@@ -49,7 +56,13 @@ def _occlusion_ratio(target, x1, y1, x2, y2) -> float:
 
 
 def convert(
-    src: str | Path, out: str | Path, classes: str = "all", stride: int = 10, mask_ignored: bool = True, **kw
+    src: str | Path,
+    out: str | Path,
+    classes: str = "all",
+    stride: int = 10,
+    mask_ignored: bool = True,
+    val_every: int = 0,
+    **kw,
 ) -> Path:
     src = Path(src)
     names, cmap = preset_map(ALL, ALL, classes)
@@ -58,9 +71,11 @@ def convert(
     if not xmls:
         raise FileNotFoundError(f"no MVI_*.xml annotation files under {src}")
     seqs = _index_sequences(src)
+    train_seqs = sorted(x.stem for x in xmls if not _is_test(x, src))
+    val_seqs = set(train_seqs[val_every - 1 :: val_every]) if val_every > 0 else set()
     missing = 0
     for xml in tqdm(xmls, desc="UA-DETRAC sequences"):
-        split = "test" if "test" in str(xml.parent).lower() else "train"
+        split = "test" if _is_test(xml, src) else "val" if xml.stem in val_seqs else "train"
         seq_dir = seqs.get(xml.stem)
         if seq_dir is None:
             missing += 1

@@ -194,6 +194,26 @@ def gate_summary(model: nn.Module) -> dict[str, float]:
     return out
 
 
+def zero_gates(model: nn.Module, keys: list[str]) -> list[str]:
+    """Set gamma = 0 for the inserted blocks named in ``keys`` (gate_summary keys, or 'all'); return the keys changed.
+
+    With gamma = 0 a block is switched off exactly, so evaluating a trained hybrid with some gates at 0 shows how
+    much each block adds to the trained detector.
+    """
+    blocks = {}
+    for i, layer in enumerate(getattr(model, "model", [])):
+        for k, blk in enumerate(getattr(layer, "dtvd_post", [])):
+            blocks[f"L{i}.{type(blk.block).__name__}#{k}"] = blk
+    chosen = list(blocks) if "all" in keys else list(keys)
+    unknown = [k for k in chosen if k not in blocks]
+    if unknown:
+        raise KeyError(f"Unknown blocks {unknown}; available: {sorted(blocks)}")
+    with torch.no_grad():
+        for k in chosen:
+            blocks[k].gamma.zero_()
+    return chosen
+
+
 def build_hybrid(spec: str | Path | dict, nc: int | None = None, load_pretrained: bool = True, verbose: bool = True):
     """Build a hybrid DetectionModel outside the trainer (for profiling, tests and export).
 

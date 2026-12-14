@@ -110,3 +110,47 @@ def test_optimizer_group_specs_are_the_hybrid_with_an_optim_section(name, lr_mul
     spec = load_spec(specs / f"{name}.yaml")
     assert spec.pop("optim") == {"lr_mult": lr_mult}
     assert {k: v for k, v in spec.items() if k != "name"} == {k: v for k, v in plain.items() if k != "name"}
+
+
+def _hybrid_with_open_gates(base):
+    m = deepcopy(base)
+    apply_inserts(m, INSERTS)
+    for n, p in m.named_parameters():
+        if n.endswith("gamma"):
+            p.data.fill_(0.5)
+    return m
+
+
+def test_zero_gates_selected_blocks(base):
+    from dtvd.models.builder import zero_gates
+
+    m = _hybrid_with_open_gates(base)
+    keys = list(gate_summary(m))
+    assert zero_gates(m, [keys[0]]) == [keys[0]]
+    g = gate_summary(m)
+    assert g[keys[0]] == 0 and all(g[k] == 0.5 for k in keys[1:])
+    with pytest.raises(KeyError):
+        zero_gates(m, ["L99.SS2D#0"])
+
+
+def test_zero_all_gates_gives_base_output(base):
+    from dtvd.models.builder import zero_gates
+
+    m = _hybrid_with_open_gates(base)
+    assert len(zero_gates(m, ["all"])) == 6
+    x = torch.rand(1, 3, 160, 160)
+    with torch.no_grad():
+        torch.testing.assert_close(m(x)[0], base(x)[0])
+
+
+def test_checkpoint_with_gates_off(base, tmp_path):
+    from dtvd.eval.gates_off import checkpoint_with_gates_off
+
+    m = _hybrid_with_open_gates(base)
+    keys = list(gate_summary(m))
+    src = tmp_path / "best.pt"
+    torch.save({"model": m, "ema": None, "epoch": -1}, src)
+    out = checkpoint_with_gates_off(src, [keys[1]], tmp_path / "off.pt")
+    g = gate_summary(torch.load(out, weights_only=False)["model"])
+    assert g[keys[1]] == 0 and g[keys[0]] == 0.5
+    assert gate_summary(torch.load(src, weights_only=False)["model"])[keys[1]] == 0.5  # source untouched

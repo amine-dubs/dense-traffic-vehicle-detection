@@ -77,6 +77,11 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   Pilot done (see log): no AP difference at epoch 10, x10 opens the gates most and is stable. The 100-epoch x10 run
   diverged at epoch 15 (see the 2026-12-14 log). Next: 100-epoch run of `yolov8n-hybrid-groups-lr3` (x3), then
   fill the todo at the end of `sec:training_inserted` in chapter 5 (the failed x10 run is a result to report too).
+- [ ] Why the hybrid gives no gain on VisDrone (2026-12-14): small-object recall is about 0.18 for every model and
+  per-class differences are within one-seed noise, so the limit is resolution, which context blocks do not add.
+  Next, in this order: (1) `dtvd.eval.gates_off` on the trained hybrid (does AP drop when a block is off?);
+  (2) yolov8n vs yolov8n-p2 vs yolov8n-p2-hybrid at 640 px; (3) yolov8n vs yolov8n-hybrid at 1024 px
+  (`gpu_t4_1024.yaml`, `IMGSZ=1024 TAG=_1024`); (4) UA-DETRAC again with `--val-every 6` (val from training sequences).
 - [ ] eca / gc / linattn / ssm ablations
 - [ ] directions, d_state, insertion point sensitivity
 - [ ] p2 variant, yolo11n-hybrid

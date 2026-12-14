@@ -1,0 +1,19 @@
+# Same as gpu_t4.yaml at 1024 px input (VisDrone: more than half the vehicles are under 32x32 px before resizing).
+# Run with IMGSZ=1024 TAG=_1024 so results do not mix with the 640 px runs.
+# Free cloud GPU (Kaggle T4/P100, Colab T4: ~15 GB). Kaggle sessions stop after 12 h: if a run is cut, resume it
+# with --resume .../last.pt. Do not add `time` here: Ultralytics then ignores `epochs` and trains until the time
+# is up, so every model gets a different number of epochs.
+epochs: 100
+imgsz: 1024
+batch: 16           # 1024 px: 2.6x the pixels of 640, so half the batch fits a 16 GB T4
+device: auto
+amp: true
+workers: 4
+cache: false        # 'ram' speeds up VisDrone on Kaggle (30 GB RAM) but not on Colab free
+close_mosaic: 10
+cos_lr: true
+patience: 30
+seed: 0
+deterministic: true
+save_period: 5      # extra checkpoints so a cut session loses little work
+plots: true

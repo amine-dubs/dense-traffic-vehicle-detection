@@ -100,8 +100,11 @@ def predict_coco(model: str, images: list[Path], imgsz=640, device=None, conf=0.
     yolo = YOLO(model, task="detect")
     dets = []
     stem_to_id = {p.name: i for i, p in enumerate(images)}
-    for start in range(0, len(images), 256):  # chunked to bound memory
-        chunk = [str(p) for p in images[start : start + 256]]
+    # Ultralytics loads a list source as one batch of len(list) and ignores `batch`, so each call gets `batch`
+    # images (256 at once ran a P2 head out of GPU memory). rect=False pads every image to a square, as the old
+    # mixed-shape 256-image chunks did, so the scores match those of earlier runs.
+    for start in range(0, len(images), batch):
+        chunk = [str(p) for p in images[start : start + batch]]
         for r in yolo.predict(
             chunk,
             imgsz=imgsz,
@@ -110,6 +113,7 @@ def predict_coco(model: str, images: list[Path], imgsz=640, device=None, conf=0.
             max_det=MAX_DETS[-1],
             device=select_device(device),
             batch=batch,
+            rect=False,
             verbose=False,
             stream=True,
         ):

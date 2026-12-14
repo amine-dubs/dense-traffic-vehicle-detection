@@ -262,7 +262,7 @@ def gates_off_table(runs: dict[str, pd.DataFrame], ds: str) -> str:
     for model, g in runs.items():
         g = g.copy()
         ref = g.loc[g["off"] == "none", "AP"]
-        g["delta"] = 100 * (g["AP"] - (ref.iloc[0] if len(ref) else float("nan")))
+        g["delta"] = (100 * (g["AP"] - (ref.iloc[0] if len(ref) else float("nan")))).round(1) + 0.0  # no "-0.0"
         g["block"] = g["off"].map(lambda s: s.split("#")[0].replace(".", " "))
         g.insert(0, "model", model)
         frames.append(g)

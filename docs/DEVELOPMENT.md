@@ -78,6 +78,9 @@ black -l 120 src tests
   and decayed. An `optim:` section in the model spec gives the inserted blocks their own groups (`regroup_inserted`
   in `train.py`); specs without it keep the Ultralytics groups, so earlier runs stay reproducible. A short run that
   must behave like the 100-epoch runs has to name `optimizer: MuSGD` (see `gpu_t4_pilot10.yaml`).
+- Ultralytics starts the bias learning rate at `warmup_bias_lr` (default 0.1) and sets it to 0 only with
+  `optimizer: auto`. A config that names an optimizer must set `warmup_bias_lr: 0.0`: with AdamW, lr 0.1 on the biases
+  of newly inserted blocks broke the blocks-only fine-tuning in its first epoch (a test checks every config).
 - Inserted blocks start with gamma = 0 (ReZero), so their weights get no gradient until gamma moves.
   `runs/.../gates.csv` logs mean |gamma| per block per epoch: if the hybrid matches the baseline, check it first.
 - Ultralytics is AGPL-3.0, so the repository carries the AGPL-3.0 `LICENSE`. A commercial product needs an Enterprise

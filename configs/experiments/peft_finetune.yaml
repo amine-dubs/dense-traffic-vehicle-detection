@@ -8,6 +8,7 @@ amp: true
 optimizer: AdamW
 lr0: 0.002
 warmup_epochs: 1
+warmup_bias_lr: 0.0  # the default 0.1 is for SGD; with AdamW it breaks the biases of new blocks in the first steps
 close_mosaic: 5
 cos_lr: true
 patience: 15

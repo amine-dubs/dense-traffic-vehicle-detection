@@ -125,3 +125,12 @@ def test_experiment_configs_do_not_let_a_time_limit_replace_the_epoch_count():
     for path in sorted((REPO_ROOT / "configs" / "experiments").glob("*.yaml")):
         cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert not ("time" in cfg and "epochs" in cfg), f"{path.name}: `time` overrides `epochs={cfg['epochs']}`"
+
+
+def test_configs_that_name_an_optimizer_start_the_bias_warmup_at_zero():
+    # Ultralytics sets warmup_bias_lr to 0 only when it picks the optimizer itself (optimizer=auto). A config that
+    # names one keeps the default 0.1, and AdamW with lr 0.1 on the biases of new blocks breaks them in the first steps.
+    for path in sorted((REPO_ROOT / "configs" / "experiments").glob("*.yaml")):
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if str(cfg.get("optimizer", "auto")).lower() != "auto":
+            assert cfg.get("warmup_bias_lr") == 0.0, f"{path.name}: names an optimizer without warmup_bias_lr: 0.0"

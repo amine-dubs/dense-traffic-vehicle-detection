@@ -17,9 +17,10 @@ import tempfile
 from pathlib import Path
 
 import torch
+import yaml
 
 from ..models.builder import gate_summary, zero_gates
-from .coco import evaluate, print_table
+from .coco import build_coco_gt, coco_metrics, predict_coco, print_table, split_images
 
 KEYS = ["AP", "AP50", "AP_small", "AP_medium", "AP_large"]
 
@@ -48,12 +49,16 @@ def run(model: str, data: str, split: str, imgsz: int, device, batch: int) -> li
     if not blocks:
         raise SystemExit(f"{model} has no inserted blocks")
     variants = [("none", [])] + [(b, [b]) for b in blocks] + [("all", ["all"])]
+    # ground truth built once, without occlusion levels: the per-occlusion scores triple the CPU time
+    cfg = yaml.safe_load(Path(data).read_text())
+    images = split_images(data, split)
+    gt = build_coco_gt(images, cfg["names"])
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         for name, keys in variants:
             path = checkpoint_with_gates_off(model, keys, Path(tmp) / f"off_{len(rows)}.pt") if keys else model
-            res = evaluate(str(path), data, split, imgsz, device, batch)
-            print(f"off={name}: ", end="")
+            res = coco_metrics(gt, predict_coco(str(path), images, imgsz=imgsz, device=device, batch=batch))
+            print(f"off={name}: ", end="", flush=True)
             print_table({k: res[k] for k in KEYS})
             rows.append({"off": name, **{k: res[k] for k in KEYS}, "per_class_AP": json.dumps(res["per_class_AP"])})
     return rows

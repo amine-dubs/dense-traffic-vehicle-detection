@@ -17,7 +17,8 @@ On VisDrone (Table~\ref{tab:main_visdrone}) the hybrid and yolov8n reach the sam
 10\,\% more parameters, is 21\,\% slower on four CPU threads and runs at 83 instead of 124 images per second on the GPU.
 So on this dataset the inserted blocks cost time and give nothing back. All runs use one seed, and the two hybrids that
 differ only by the start value of the gates already differ by 0.15 points of AP, so we do not read anything into
-smaller gaps.
+smaller gaps. All VisDrone scores are on the val split (548 images), which is also the split used to pick the best
+checkpoint. We have not scored the test-dev split yet.
 
 On UA-DETRAC (Table~\ref{tab:main_uadetrac}) the best checkpoint of the hybrid scores higher than the best checkpoint of
 yolov8n, but we do not count this as a gain. In our setup the test sequences are also the validation set, so the best
@@ -50,7 +51,7 @@ how far the gates move, but this did not change the accuracy after 10 epochs.
 We then trained the hybrid with its own groups for 100 epochs. Ten times the learning rate was not stable over 100
 epochs, so we used three times (yolov8n-hybrid-groups-lr3). Its gates end at different values from the first hybrid:
 the backbone SS2D and P3 GCBlock gates are larger and the P5 GCBlock gate is almost closed. The accuracy did not
-follow. Its validation curve is close to the others (Table~\ref{tab:training_visdrone}) and its test AP is 21.8,
+follow. Its validation curve is close to the others (Table~\ref{tab:training_visdrone}) and its AP is 21.8,
 against 22.1 for the first hybrid and yolov8n.
 \gentable{training_visdrone}
 

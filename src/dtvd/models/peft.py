@@ -7,6 +7,9 @@ Modes (``peft.mode`` in a model spec):
 * ``lora``             – every pretrained weight frozen; low-rank adapters (LoRA, Hu et al. 2022)
                          are added to the 3x3/1x1 convolutions of the chosen layers. Inserted modules
                          and (optionally) the Detect head also train. Typically 3-10 % trainable params.
+* ``blocks_only``      – every pretrained weight frozen; only the inserted modules (and the Detect head if
+                         ``train_head``) train. Used to test whether the blocks add anything to an already
+                         trained detector.
 
 LoRA for convolutions is applied *after BatchNorm and before the activation*::
 
@@ -123,7 +126,7 @@ def is_trainable(name: str, model: nn.Module, peft: dict | None) -> bool:
     if cfg["mode"] == "freeze_backbone":
         backbone = len(model.yaml.get("backbone", [])) if isinstance(getattr(model, "yaml", None), dict) else head // 2
         return idx is not None and idx >= backbone
-    if cfg["mode"] == "lora":
+    if cfg["mode"] in ("lora", "blocks_only"):
         return False
     raise ValueError(f"Unknown peft mode {cfg['mode']!r}")
 

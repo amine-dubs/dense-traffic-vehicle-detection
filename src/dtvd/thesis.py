@@ -17,6 +17,7 @@ Inputs (all produced by the pipeline):
     results/**/overhead*.csv       (dtvd.eval.overhead) -> tables/overhead.tex
     results/<ds>/curves/<model>.csv (a run's results.csv) -> tables/training_<ds>.tex
     results/<ds>/gates/<model>.csv  (a run's gates.csv)   -> tables/gates_<ds>.tex
+    results/<ds>/gates_off/<model>.csv (dtvd.eval.gates_off) -> tables/gates_off_<ds>.tex
 Folders named pilot* hold short pilot runs: they get no main table.
 """
 
@@ -255,6 +256,26 @@ def gates_table(gates: dict[str, pd.DataFrame], ds: str) -> str:
     )  # fmt: skip
 
 
+def gates_off_table(runs: dict[str, pd.DataFrame], ds: str) -> str:
+    """AP of a trained hybrid with inserted blocks switched off (gamma = 0), from dtvd.eval.gates_off."""
+    frames = []
+    for model, g in runs.items():
+        g = g.copy()
+        ref = g.loc[g["off"] == "none", "AP"]
+        g["delta"] = 100 * (g["AP"] - (ref.iloc[0] if len(ref) else float("nan")))
+        g["block"] = g["off"].map(lambda s: s.split("#")[0].replace(".", " "))
+        g.insert(0, "model", model)
+        frames.append(g)
+    cols = [("model", "Model", "str", None), ("block", "Switched off", "str", None), ("AP", "AP", "pct", None),
+            ("AP50", "AP$_{50}$", "pct", None), ("AP_small", "AP$_S$", "pct", None),
+            ("delta", "$\\Delta$AP (points)", "f1", None)]  # fmt: skip
+    return latex_table(
+        pd.concat(frames, ignore_index=True), cols,
+        f"Accuracy of the trained hybrid on {tex_escape(ds)} (val) with inserted blocks switched off ($\\gamma = 0$).",
+        f"tab:gates_off_{ds}", "none: all blocks on (the trained model); all: every block off. L$k$: layer index.",
+    )  # fmt: skip
+
+
 def _model_name(s) -> str:
     p = Path(str(s))
     if p.suffix in {".pt", ".onnx"} and p.parent.name == "weights":
@@ -355,7 +376,11 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
         elif not ds.startswith("pilot"):  # pilots only have training curves
             w(f"main_{ds}.tex", pending(f"Accuracy and efficiency on {tex_escape(ds)}.", f"tab:main_{ds}",
                                         "run scripts/run_benchmark.sh then python -m dtvd.report"))  # fmt: skip
-        for sub, name, table in (("curves", "training", training_table), ("gates", "gates", gates_table)):
+        for sub, name, table in (
+            ("curves", "training", training_table),
+            ("gates", "gates", gates_table),
+            ("gates_off", "gates_off", gates_off_table),
+        ):
             if runs := {p.stem: pd.read_csv(p) for p in sorted((d / sub).glob("*.csv"))}:
                 w(f"{name}_{ds}.tex", table(runs, ds))
         if (d / "robustness_summary.csv").exists():

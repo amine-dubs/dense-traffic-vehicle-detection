@@ -70,3 +70,17 @@ def test_generate_writes_training_and_gate_tables_without_a_pending_main_table_f
     assert "yolov8n-hybrid-groups (ours) & 3 & \\textbf{19.0}" in training
     gates = (tmp_path / "report" / "tables" / "gates_pilot_visdrone.tex").read_text()
     assert "yolov8n-hybrid-groups (ours) & 3 & 0.030 & 0.015" in gates and "L9 SS2D" in gates
+
+
+def test_gates_off_table(tmp_path):
+    d = tmp_path / "results" / "visdrone" / "gates_off"
+    d.mkdir(parents=True)
+    rows = [("none", 0.2213, 0.3560, 0.1050), ("L9.SS2D#0", 0.2129, 0.3394, 0.1009), ("all", 0.2030, 0.3271, 0.0950)]
+    pd.DataFrame(rows, columns=["off", "AP", "AP50", "AP_small"]).to_csv(d / "yolov8n-hybrid.csv", index=False)
+    files = generate(tmp_path / "results", tmp_path / "data", tmp_path / "report")
+    assert "tables/gates_off_visdrone.tex" in files
+    t = (tmp_path / "report" / "tables" / "gates_off_visdrone.tex").read_text()
+    assert "\\label{tab:gates_off_visdrone}" in t
+    assert "yolov8n-hybrid (ours) & none & 22.1 & 35.6 & 10.5 & 0.0" in t
+    assert "yolov8n-hybrid (ours) & L9 SS2D & 21.3 & 33.9 & 10.1 & -0.8" in t
+    assert "yolov8n-hybrid (ours) & all & 20.3 & 32.7 & 9.5 & -1.8" in t

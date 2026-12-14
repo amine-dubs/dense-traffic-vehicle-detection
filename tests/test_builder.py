@@ -154,3 +154,12 @@ def test_checkpoint_with_gates_off(base, tmp_path):
     g = gate_summary(torch.load(out, weights_only=False)["model"])
     assert g[keys[1]] == 0 and g[keys[0]] == 0.5
     assert gate_summary(torch.load(src, weights_only=False)["model"])[keys[1]] == 0.5  # source untouched
+
+
+def test_blocks_only_trains_only_inserted_blocks(base):
+    m = deepcopy(base)
+    apply_inserts(m, INSERTS)
+    tr, tot = apply_freeze(m, {"mode": "blocks_only", "train_head": False})
+    trainable = [n for n, p in m.named_parameters() if p.requires_grad]
+    assert trainable and all(".dtvd_post." in n for n in trainable)
+    assert tr == sum(p.numel() for n, p in m.named_parameters() if ".dtvd_post." in n) < tot

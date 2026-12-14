@@ -6,19 +6,24 @@
   \item Training on one NVIDIA T4 on Kaggle, 100 epochs with early stopping (patience 30). One run takes about
         1.7~h for yolov8n and yolo11n and 2.3~h for the hybrid on VisDrone.
   \item Hyper-parameters in \texttt{configs/experiments/}; model specifications in \texttt{configs/models/}.
+  \item VisDrone is scored on two splits: val (548 images), which is also used to pick the best checkpoint, and
+        test-dev (1\,610 images), which is never used during training or model selection.
 \end{itemize}
 
 \section{Comparison with baselines}
 \gentable{main_visdrone}
+\gentable{main_visdrone_testdev}
 \gentable{main_uadetrac}
 \genfigure{pareto_visdrone.pdf}{Accuracy versus computational cost on VisDrone (baselines and proposed models).}{fig:pareto}
 
-On VisDrone (Table~\ref{tab:main_visdrone}) the hybrid and yolov8n reach the same AP, 22.1. The hybrid has about
-10\,\% more parameters, is 21\,\% slower on four CPU threads and runs at 83 instead of 124 images per second on the GPU.
-So on this dataset the inserted blocks cost time and give nothing back. All runs use one seed, and the two hybrids that
-differ only by the start value of the gates already differ by 0.15 points of AP, so we do not read anything into
-smaller gaps. All VisDrone scores are on the val split (548 images), which is also the split used to pick the best
-checkpoint. We have not scored the test-dev split yet.
+On the VisDrone val split (Table~\ref{tab:main_visdrone}) the hybrid and yolov8n reach the same AP, 22.1. On test-dev
+(Table~\ref{tab:main_visdrone_testdev}) the picture changes a little: the three hybrids score 18.6, 18.8 and 18.9, and
+yolov8n 18.2, so every hybrid is 0.4 to 0.7 points above it. yolo11n scores 18.3. The gap is small and each model was
+trained once, so we cannot call it a proven gain. What makes us take it seriously is that it holds for all three
+hybrids, which differ only in how the inserted blocks were trained (Section~\ref{sec:training_inserted}). Val has only
+548 images and is also the split that picked the checkpoints, so we trust test-dev more. The price is speed: the hybrid
+has about 10\,\% more parameters, is 21\,\% slower on four CPU threads and runs at 83 instead of 124 images per second on
+the GPU.
 
 On UA-DETRAC (Table~\ref{tab:main_uadetrac}) the best checkpoint of the hybrid scores higher than the best checkpoint of
 yolov8n, but we do not count this as a gain. In our setup the test sequences are also the validation set, so the best
@@ -51,13 +56,50 @@ how far the gates move, but this did not change the accuracy after 10 epochs.
 We then trained the hybrid with its own groups for 100 epochs. Ten times the learning rate was not stable over 100
 epochs, so we used three times (yolov8n-hybrid-groups-lr3). Its gates end at different values from the first hybrid:
 the backbone SS2D and P3 GCBlock gates are larger and the P5 GCBlock gate is almost closed. The accuracy did not
-follow. Its validation curve is close to the others (Table~\ref{tab:training_visdrone}) and its AP is 21.8,
-against 22.1 for the first hybrid and yolov8n.
+follow. Its validation curve is close to the others (Table~\ref{tab:training_visdrone}). Its AP is 21.8 on val,
+against 22.1 for the first hybrid and yolov8n, and 18.9 on test-dev, against 18.8 for the first hybrid.
 \gentable{training_visdrone}
 
-So changing how the inserted blocks are trained moves the gates but does not improve the detector. The gates are far
-from zero, so the blocks are used, but what they add is not more than what yolov8n already gets from its own layers on
-VisDrone. With one seed per setting we cannot rule out a small effect in either direction.
+So changing how the inserted blocks are trained moves the gates but does not improve the detector.
+
+To check whether the trained hybrid uses its blocks at all, we took the first hybrid after training, set the gate of
+one block to zero (which removes that block exactly), and scored the val split again. We did this for each block and
+then for all of them together (Table~\ref{tab:gates_off_visdrone}). Removing all blocks costs 1.8 points of AP, so the
+trained detector does depend on them. The backbone SS2D block matters most (0.8 points), then the GCBlock and the SS2D
+block on P3. Removing the GCBlocks on P4 and P5 changes nothing, which fits their small gates. So the blocks are used,
+but on val the hybrid still only reaches the AP of yolov8n. Our reading is that the rest of the network learns to lean on the
+blocks for something yolov8n learns in its own layers, instead of the blocks adding new information.
+\gentable{gates_off_visdrone}
+
+Recall on small objects stays near 0.18 for every model we trained, hybrid or not, and the per-class AP of the hybrids
+differs from yolov8n by at most 1.5 points, in both directions. About half of the VisDrone vehicles are
+smaller than $32\times32$ pixels before the image is resized to 640 pixels, so many of them cover only a few cells of
+the stride-8 feature map. Context from the whole image cannot bring back detail that the resizing has already removed.
+This is why we next tried a detector with a stride-4 (P2) output, with and without the blocks (Section~\ref{sec:p2}).
+
+\section{A stride-4 output for small vehicles}\label{sec:p2}
+The P2 variant of YOLOv8 adds a fourth detection output at stride 4, fed by one more upsampling step in the neck. We
+trained it without the inserted blocks (yolov8n-p2) and with the same blocks as the first hybrid, attached to the
+matching layers (yolov8n-p2-hybrid). The settings are the same as for the other VisDrone runs. The new P2 layers start
+from random weights and all other layers from the COCO weights of yolov8n. The P2 hybrid stopped early at epoch 98
+(best epoch 68).
+
+The P2 output does what we hoped for small objects. On test-dev, AP on small objects goes from 6.9 for yolov8n to 8.0,
+and recall on small objects from 0.149 to 0.183. On val, small-object recall goes from 0.181 to 0.232. This is the first
+change in our experiments that moves small-object recall at all. Overall AP rises less, from 18.2 to 18.6 on test-dev and
+from 22.1 to 22.9 on val, because AP on large objects drops (38.4 to 34.8 on test-dev,
+Table~\ref{tab:occ_visdrone_testdev}). The extra output costs compute: Ultralytics counts 12.4 GFLOPs for yolov8n-p2
+against 8.2 for yolov8n at 640 pixels, with about the same number of parameters (2.93 against 3.01 million). We have not
+measured the speed of the P2 models yet.
+\gentable{occlusion_visdrone_testdev}
+
+With the blocks added, the P2 detector scores 18.7 on test-dev and 22.9 on val, the same as without them. The blocks
+add 1.4 GFLOPs (13.6 against 12.2 after layer fusion). On test-dev the hybrid without P2 (18.8) and the P2 detector
+without blocks (18.6) are at the same level, and putting both changes together does not add them up. The two changes
+help different objects: the P2 output helps small vehicles, while the hybrids keep the AP of yolov8n on large vehicles
+(38.1 to 40.5 on test-dev, against 34.8 and 35.4 for the two P2 models). With one seed per model, differences of a few
+tenths of a point are within noise, so we read these results as two small gains of different kinds rather than a clear
+winner.
 
 \section{Ablation study}
 \todo{One table per question: module type (ECA, GC, linear attention, SSM, hybrid), scan directions, state size,

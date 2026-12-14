@@ -82,6 +82,10 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   Next, in this order: (1) `dtvd.eval.gates_off` on the trained hybrid (does AP drop when a block is off?);
   (2) yolov8n vs yolov8n-p2 vs yolov8n-p2-hybrid at 640 px; (3) yolov8n vs yolov8n-hybrid at 1024 px
   (`gpu_t4_1024.yaml`, `IMGSZ=1024 TAG=_1024`); (4) UA-DETRAC again with `--val-every 6` (val from training sequences).
+  Done (see the 2026-12-15 log): (1), (2) and the test-dev scores. On test-dev every hybrid is 0.4-0.7 points above
+  yolov8n, and P2 lifts small-object recall (0.149 -> 0.183) but the two do not add up. Left for next week's quota:
+  (3) 1024 px, (4) UA-DETRAC with a proper val split, a second seed of yolov8n and yolov8n-hybrid (to check the
+  test-dev gap), and the speed of the P2 models.
 - [ ] eca / gc / linattn / ssm ablations
 - [ ] directions, d_state, insertion point sensitivity
 - [ ] p2 variant, yolo11n-hybrid
@@ -206,3 +210,31 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 - 2026-12-13: `dtvd.report` merged `<model>_coco.json` and `<model>_last_coco.json` into one row, and the last
   checkpoint overwrote the best. Last checkpoints now get their own row, `<model> (last)` (test added). The UA-DETRAC
   comparison table on Kaggle (Version 9) showed the last-checkpoint AP under the model name.
+- 2026-12-14: why the hybrid gives no gain on VisDrone. Small-object recall is about 0.18 for every model (AR_small
+  0.177-0.181) and per-class AP differs by at most about 0.01 in both directions, so one seed cannot show a difference
+  and the limit looks like resolution. Gate switch-off test (`dtvd.eval.gates_off`, val, first hybrid's best.pt):
+  all on 0.2213; off L9 SS2D 0.2129, L15 SS2D 0.2180, L15 GCBlock 0.2160, L18 GCBlock 0.2214, L21 GCBlock 0.2212,
+  all off 0.2030. So the trained detector uses the backbone SS2D and the P3 blocks (switching all off costs 1.8 points),
+  the P4/P5 GCBlocks do nothing, and the hybrid still only matches yolov8n: the rest of the network leans on the blocks
+  instead of learning the same thing itself. Started on Kaggle (2026-12-14 evening): yolov8n-p2 and yolov8n-p2-hybrid
+  (640 px, `cache: ram`), and yolov8n-hybrid-on-trained (blocks added to the trained yolov8n, only the blocks train,
+  40 epochs `peft_finetune.yaml`). Three runs with `cache: ram` at once ran out of RAM and the kernel restarted; the
+  P2 runs were resumed. The VisDrone scores so far are all on val (548 images), which is also used to pick best.pt.
+- 2026-12-15: finished on Kaggle (one T4 each, seed 0, VisDrone vehicles, 640 px). yolov8n-p2 (100 epochs) and
+  yolov8n-p2-hybrid (early stop at 98, best 68; resumed once after the machine ran out of RAM at epoch 80). Downloaded
+  VisDrone test-dev and scored every model on it. COCO AP val / test-dev: yolov8n 0.2206 / 0.1821, yolo11n 0.2182 /
+  0.1829, yolov8n-hybrid 0.2213 / 0.1879, -g001 0.2198 / 0.1864, -groups-lr3 0.2176 / 0.1885, yolov8n-p2 0.2294 /
+  0.1864, yolov8n-p2-hybrid 0.2294 / 0.1873. Small-object recall on test-dev: 0.149 yolov8n, 0.148-0.150 hybrids,
+  0.183 P2, 0.184 P2 hybrid. AP on large objects drops with P2 (0.384 -> 0.348 test-dev). Ultralytics GFLOPs at
+  640 px: yolov8n 8.2, P2 12.4 (unfused); P2 12.2, P2 hybrid 13.6 (fused). Chapter 5 has the test-dev table and a P2
+  section.
+- 2026-12-15: `dtvd.eval.coco` passed 256 image paths per `predict` call, and Ultralytics takes a list as one batch,
+  so P2 models ran out of GPU memory (and plain models used 11 GB). Now chunks of `batch` with `rect=False`;
+  re-scoring yolov8n on test-dev gives AP 0.1820 against 0.1821, so earlier scores stay valid.
+- 2026-12-15: blocks added to the trained yolov8n, only the blocks train (`yolov8n-hybrid-on-trained`, 15 epochs,
+  `peft_finetune` with cache ram). First try: val mAP50-95 fell from 0.239 to 0.192 after epoch 1 (an earlier 40-epoch
+  try logged NaN losses). A config that names AdamW keeps Ultralytics' bias warmup lr of 0.1, which we fixed
+  (`warmup_bias_lr: 0.0`, with a test). Second try: val mAP50-95 0.239,
+  0.239, 0.238, 0.238 for epochs 1-4 (yolov8n alone: about 0.235), then NaN losses again at epoch 5 and 0.222.
+  Stopped. Cause not found yet; not in the report. Curves in `runs/excluded_results/visdrone/` (local).
+- 2026-12-15: Kaggle quota used this week: about 28.5 of 30 h.

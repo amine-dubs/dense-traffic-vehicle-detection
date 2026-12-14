@@ -31,7 +31,8 @@ split taken from the training sequences.
 \todo{Draft. Rewrite in your own words.}
 Each inserted block starts with $\gamma = 0$, so at the start the hybrid computes the same output as the pretrained
 detector. We log the mean $|\gamma|$ of each block after every epoch. Tables~\ref{tab:gates_visdrone}
-and~\ref{tab:gates_uadetrac} give the values at the end of the first runs. The SS2D block on P3 opened the most and
+and~\ref{tab:gates_uadetrac} give the values after the last epoch; for the first runs, see the rows yolov8n-hybrid
+and yolov8n-hybrid-g001 (the other rows come later in this section). The SS2D block on P3 opened the most and
 the GCBlocks on P4 and P5 stayed almost closed. Starting the gates at 0.01 instead of 0 gave nearly the same end
 values, so the start value is not why the P4 and P5 blocks stay small.
 \gentable{gates_visdrone}
@@ -58,7 +59,34 @@ the two SS2D gates and the P3 GCBlock gate open several times faster than with t
 gate ends even lower. Training stayed stable: the per-epoch training losses are almost the same as for the first
 setting.
 So the optimizer settings decide how far the gates move, but in 10 epochs this did not change the accuracy.
-\todo{Add the 100-epoch run of the chosen setting when it is done, and say whether larger gates help in the end.}
+
+\todo{Draft. Rewrite in your own words.}
+We then trained the setting with ten times the learning rate (yolov8n-hybrid-groups-lr10) for 100 epochs, with the
+same schedule as the first runs. This run failed. The validation mAP went up normally for the first epochs, then the
+training losses became NaN and the mAP fell to zero (Table~\ref{tab:training_visdrone}). We stopped it. When we looked
+at the last checkpoint, the weights were all finite, but in one BatchNorm layer of the neck (layer 12, which has no
+inserted block) the running variance was exactly zero. Dividing by it made the activations grow at every following
+layer, until they overflowed in the FP16 validation pass. The rates of the SS2D blocks had also grown large. Our guess
+is that one bad step came from the high learning rate while it was still close to its peak value; in the pilot it had
+already decayed by epoch 10. We did not prove this. What we can say is that ten times the learning rate is stable for
+10 epochs but not for 100.
+\gentable{training_visdrone}
+
+So we took a smaller factor, three times the learning rate (yolov8n-hybrid-groups-lr3), and trained it for 100
+epochs. The Kaggle session was lost after epoch 27 and we resumed the run from its last checkpoint. This time training
+was stable until the end. The gates of this run (Table~\ref{tab:gates_visdrone}) ended at different values from the
+first hybrid: the backbone SS2D gate and the P3 GCBlock gate are larger, the P3 SS2D gate is about the same, and the
+P5 GCBlock gate is almost closed. So the optimizer groups do change where the gates end, which fits the MuSGD
+hypothesis above. But the accuracy did not follow. On the VisDrone test set (Table~\ref{tab:main_visdrone}) this run
+is slightly below the first hybrid and yolov8n, by a few tenths of a point. With one seed we do not read this as a
+real drop, but it is certainly not a gain. Its validation curve is also very close to the others. It has the same architecture as
+the first hybrid, so the small latency difference in the table is measurement noise.
+
+Our answer to the question of this section is therefore negative. Giving the inserted blocks their own optimizer
+groups and a larger learning rate makes some gates open more, but larger gates did not give a better detector in our
+runs. The blocks seem to be used, since the gates are far from zero, but what they add is not more than what the
+baseline already gets from its own layers on this dataset. With one seed per setting we cannot rule out a small effect
+in either direction.
 
 \section{Ablation study}
 \todo{One table per question: module type (ECA, GC, linear attention, SSM, hybrid), scan directions, state size,

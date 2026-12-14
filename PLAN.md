@@ -69,7 +69,8 @@ Project brief and objective coverage: `docs/PROJECT.md`.
 
 ## Phase 3: Hybrid + ablations (E2, E3)
 - [x] yolov8n-hybrid on VisDrone, compare with E1 (no clear gain on seed 0, see log)
-- [ ] Optimizer groups for the inserted blocks (E2h, Phase 2 option (a)): code and specs done (see the 2026-12-13 log).
+- [x] Optimizer groups for the inserted blocks (E2h, Phase 2 option (a)): code and specs done (see the 2026-12-13 log).
+  Done: the 100-epoch x3 run gives no gain (see the 2026-12-14 log); chapter 5 updated.
   Next: 10-epoch pilot on VisDrone with `gpu_t4_pilot10.yaml` for `yolov8n-hybrid` (control), `yolov8n-hybrid-groups`
   and `yolov8n-hybrid-groups-lr10` (about 15 min each); compare mAP50-95 and `gates.csv` at epoch 10, check that the
   ×10 run is stable. Then one 100-epoch run of the better setting (about 2.3 h) and compare with yolov8n.
@@ -189,6 +190,14 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   probably came from the x10 learning rate while it was still near its peak (the 10-epoch pilot had decayed by
   epoch 10); not proven. Checkpoints are in `runs/visdrone/yolov8n-hybrid-groups-lr10/` on Kaggle (epoch10.pt,
   epoch15.pt, last.pt). About 50 min of GPU time used.
+- 2026-12-14: 100-epoch run of `yolov8n-hybrid-groups-lr3` (x3) on VisDrone vehicles (`gpu_t4.yaml`, one T4, seed 0).
+  The Kaggle session was lost after epoch 27 (browser connection dropped overnight); resumed from `last.pt` in a new
+  session. No NaN, all 100 epochs done. COCO AP 0.2176 (best) and 0.2163 (last), against 0.2213 for the first hybrid
+  and 0.2206 for yolov8n: no gain. Gates at epoch 100 (L9 SS2D, L15 SS2D, L15/L18/L21 GCBlock): 0.168 / 0.280 / 0.175
+  / 0.041 / 0.003 (first hybrid: 0.135 / 0.287 / 0.132 / 0.048 / 0.026). So the groups change where the gates end,
+  but the accuracy does not follow. The yolo11n VisDrone run stopped early at epoch 95 (patience 30, best epoch 65).
+  Results, curves of all VisDrone runs (including the failed x10 run) and weights are in Version 11 of the Kaggle
+  notebook output; `report/tables/training_visdrone.tex` is new. Chapter 5 `sec:training_inserted` filled in.
 - 2026-12-13: `dtvd.report` merged `<model>_coco.json` and `<model>_last_coco.json` into one row, and the last
   checkpoint overwrote the best. Last checkpoints now get their own row, `<model> (last)` (test added). The UA-DETRAC
   comparison table on Kaggle (Version 9) showed the last-checkpoint AP under the model name.

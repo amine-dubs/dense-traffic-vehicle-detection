@@ -6,10 +6,12 @@
 \toprule
 Model & Params (M) & GFLOPs & AP & AP$_{50}$ & AP$_S$ & CPU-4 (ms) & FPS (GPU) \\
 \midrule
-yolo11n & \textbf{2.60} & \textbf{6.4} & 21.8 & 34.8 & 10.5 & 100.5 & 129.0 \\
+yolo11n & \textbf{2.60} & \textbf{6.4} & 21.8 & 34.8 & 10.5 & 107.3 & 122.4 \\
 yolov8n-hybrid-g001 (ours) & -- & -- & 22.0 & 35.6 & 10.6 & -- & -- \\
-yolov8n-hybrid (ours) & 3.43 & 9.0 & \textbf{22.1} & 35.6 & 10.5 & 110.6 & 84.8 \\
-yolov8n & 3.13 & 8.7 & \textbf{22.1} & \textbf{35.8} & \textbf{10.9} & \textbf{95.0} & \textbf{129.2} \\
+yolov8n-hybrid-groups-lr3 (ours) & 3.43 & 9.0 & 21.8 & 35.0 & 10.7 & 117.0 & 83.0 \\
+yolov8n-hybrid-groups-lr3 (last) (ours) & -- & -- & 21.6 & 34.8 & \textbf{10.9} & -- & -- \\
+yolov8n-hybrid (ours) & 3.43 & 9.0 & \textbf{22.1} & 35.6 & 10.5 & 123.8 & 83.4 \\
+yolov8n & 3.13 & 8.7 & \textbf{22.1} & \textbf{35.8} & \textbf{10.9} & \textbf{102.2} & \textbf{123.6} \\
 \bottomrule
 \end{tabular}
 \par\smallskip\footnotesize AP: COCO AP@[.5:.95] with maxDets=500. Best value per column in bold.

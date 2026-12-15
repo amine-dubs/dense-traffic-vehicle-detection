@@ -33,7 +33,8 @@ for M in "$@"; do
         cut*) python -m dtvd.train --resume "$LAST" ;;
         new*) python -m dtvd.train --model "$SPEC" --data "$DATA" --exp "$EXP" --set name=$M project=$RUNS exist_ok=True ${SEED:+seed=$SEED} ;;
     esac
-    [ -f "$OUT/${M}_coco.json" ] || python -m dtvd.eval.coco --model "$BEST" --data "$DATA" --imgsz $IMGSZ --out "$OUT/${M}_coco.json"
+    # a score older than the checkpoint belongs to an earlier run (results/ is versioned)
+    [ "$OUT/${M}_coco.json" -nt "$BEST" ] || python -m dtvd.eval.coco --model "$BEST" --data "$DATA" --imgsz $IMGSZ --out "$OUT/${M}_coco.json"
     W+=("$BEST")
 done
 

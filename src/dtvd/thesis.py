@@ -463,6 +463,8 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
     written = []
 
     def w(name: str, text: str):
+        if "Pending --" in text and (tdir / name).exists():
+            return  # the source data is not on this machine: keep the table made earlier
         (tdir / name).write_text(text)
         written.append(f"tables/{name}")
 

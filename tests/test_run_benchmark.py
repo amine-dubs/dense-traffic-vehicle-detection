@@ -178,3 +178,35 @@ def test_phase3b_refuses_an_unknown_step(tmp_path):
     r = subprocess.run([BASH, "scripts/run_phase3b.sh", "sedes"], cwd=tmp_path, env=env, capture_output=True)
     assert r.returncode != 0 and b"uadetrac" in r.stdout + r.stderr  # shows the usage
     assert not (tmp_path / "calls.txt").exists()
+
+
+def test_a_score_older_than_the_checkpoint_is_redone(tmp_path):
+    """results/ is versioned, so a clone already holds scores of earlier runs: a new checkpoint must be scored again."""
+    score = tmp_path / "results" / "tiny" / "m_coco.json"
+    score.parent.mkdir(parents=True)
+    score.write_text("{}")
+    os.utime(score, (1, 1))
+    assert any(c.startswith("-m dtvd.eval.coco") for c in _calls(tmp_path, epoch=-1))
+
+
+def test_a_score_newer_than_the_checkpoint_is_kept(tmp_path):
+    score = tmp_path / "results" / "tiny" / "m_coco.json"
+    score.parent.mkdir(parents=True)
+    score.write_text("{}")
+    os.utime(score, (4e9, 4e9))
+    assert not any(c.startswith("-m dtvd.eval.coco") for c in _calls(tmp_path, epoch=-1))
+
+
+def test_phase3b_replaces_older_uadetrac_test_scores(tmp_path):
+    env = _stub_env(tmp_path)
+    old, weights = tmp_path / "results" / "uadetrac", tmp_path / "runs" / "uadetrac_val" / "yolov8n" / "weights"
+    old.mkdir(parents=True)
+    weights.mkdir(parents=True)
+    for k, name in (("best", "yolov8n"), ("last", "yolov8n_last")):
+        torch.save({"epoch": -1, "train_args": {"epochs": 100}}, weights / f"{k}.pt")
+        (old / f"{name}_coco.json").write_text("{}")
+        os.utime(old / f"{name}_coco.json", (1, 1))
+    subprocess.run([BASH, "scripts/run_phase3b.sh", "uadetrac"], cwd=tmp_path, env=env, check=True)
+    calls = [c for _, c in _recorded(tmp_path)]
+    for name in ("yolov8n", "yolov8n_last"):
+        assert any(c.endswith(f"--split test --out results/uadetrac/{name}_coco.json") for c in calls)

@@ -48,7 +48,7 @@ uadetrac() {  # best.pt is picked on the held-out training sequences, then score
     for K in best last; do
         OUT=results/uadetrac/$M
         [ $K = last ] && OUT=${OUT}_last
-        [ -f "${OUT}_coco.json" ] || python -m dtvd.eval.coco --model "runs/uadetrac_val/$M/weights/$K.pt" \
+        [ "${OUT}_coco.json" -nt "runs/uadetrac_val/$M/weights/$K.pt" ] || python -m dtvd.eval.coco --model "runs/uadetrac_val/$M/weights/$K.pt" \
             --data data/processed/uadetrac_val/data.yaml --split test --out "${OUT}_coco.json"
     done
     keep "runs/uadetrac_val/$M" results/uadetrac "$M"

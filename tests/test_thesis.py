@@ -161,3 +161,14 @@ def test_no_seeds_table_without_extra_seeds(tmp_path):
     d.mkdir(parents=True)
     pd.DataFrame({"model": ["yolov8n"], "imgsz": [640], "AP": [0.22]}).to_csv(d / "yolov8n.csv", index=False)
     assert not any("seeds" in f for f in generate(tmp_path / "results", tmp_path / "data", tmp_path / "report"))
+
+
+def test_a_generated_table_is_not_replaced_by_a_pending_box(tmp_path):
+    """Dataset statistics and overhead timings are not in a fresh clone: the tables made from them must survive."""
+    tables = tmp_path / "report" / "tables"
+    tables.mkdir(parents=True)
+    (tables / "datasets.tex").write_text("real table")
+    files = generate(tmp_path / "results", tmp_path / "data", tmp_path / "report")
+    assert (tables / "datasets.tex").read_text() == "real table"
+    assert "tables/datasets.tex" not in files
+    assert "Pending" in (tables / "overhead.tex").read_text()  # no table yet: the box is written

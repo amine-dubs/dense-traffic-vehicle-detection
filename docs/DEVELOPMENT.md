@@ -27,7 +27,7 @@ black -l 120 src tests
 | `src/dtvd/models/peft.py` | LoRA (`ConvLoRA`), freezing rules, `merge_lora` |
 | `src/dtvd/train.py` | `HybridTrainer` (Ultralytics subclass), optimizer groups of the inserted blocks, CLI |
 | `src/dtvd/data/` | download, converters, `subset`, `visualize` |
-| `src/dtvd/eval/` | `coco` (accuracy), `profile` (efficiency), `corruptions` + `robustness`, `gates_off` (switch inserted blocks off) |
+| `src/dtvd/eval/` | `coco` (accuracy), `profile` (efficiency), `corruptions` + `robustness`, `gates_off` (switch inserted blocks off), `sizes` (AP at several input sizes) |
 | `src/dtvd/export.py`, `report.py` | ONNX/INT8, comparison tables |
 | `src/dtvd/app/` | traffic prototype (tracking, counting, density, flow) |
 | `src/dtvd/thesis.py`, `report/` | generated LaTeX tables/figures + thesis skeleton (`report/README.md` rules) |

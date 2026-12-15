@@ -69,11 +69,12 @@ Train with `--classes single` on VisDrone or UA-DETRAC and test on the others an
 ## E8: Model tiers (light / normal / ultra)
 One model per kind of hardware: mini PC (4-core CPU, INT8), ordinary PC (CPU only) and PC with an NVIDIA GPU (FP16).
 The candidates come from two settings, model size (yolov8n and yolov8s, plain or with the hybrid blocks) and input
-size (512-1024 px). Each candidate is scored on VisDrone test-dev at each size (`dtvd.eval.sizes`) and timed at the
+size (512-1280 px). Each candidate is scored on VisDrone test-dev at each size (`dtvd.eval.sizes`) and timed at the
 same sizes (`dtvd.eval.profile`). A tier's model is the most accurate candidate that meets the tier's speed target,
 and the hybrid wins a tier if it beats the plain model there by more than the spread between seeds.
 → Table 6: per tier, the plain and the hybrid pick with AP, latency and FPS. Figure 1 gets one curve per model (AP
-against latency as the input size grows).
+against latency as the input size grows). The curves of the models trained at 640 px are in chapter 5 (`sec:sizes`,
+table `sizes_visdrone_testdev`).
 
 ## GPU budget (Kaggle: 30 h/week)
 

@@ -100,15 +100,22 @@ The hybrid wins a tier if, at that tier's speed, it beats the plain model by mor
 Its test-dev gain (0.4-0.7 points) comes from one seed per model, and a larger input may give yolov8n the same gain
 for the same time, so both are checked before more block variants are trained. Training longer would not help:
 every VisDrone run peaks between epochs 65 and 88 and then stays flat.
-- [ ] 1. AP on VisDrone test-dev at 512, 640, 768, 896 and 1024 px for yolov8n and yolov8n-hybrid-core (the trained
+- [x] 1. AP on VisDrone test-dev at 512, 640, 768, 896 and 1024 px for yolov8n and yolov8n-hybrid-core (the trained
   hybrid with its P4/P5 GCBlocks off: `dtvd.eval.sizes --off L18.GCBlock#0 L21.GCBlock#0`), and latency at the same
   sizes on 4 CPU threads (FP32) and on the T4 (FP16) with `dtvd.eval.profile`, P2 specs included. No training.
+  Done, with 672, 704, 1152 and 1280 px added (see the 2026-12-15 log). On the T4 the time hardly grows with the
+  input size and the hybrid stays 0.4-0.6 points ahead from 640 px up (24.0 against 23.4 at 1280 px). On 4 CPU
+  threads yolov8n at a slightly larger input beats the hybrid for the same time (672 px: 130 ms and 18.9, hybrid at
+  640 px: 137.5 ms and 18.7). So the hybrid can only win the Ultra tier; steps 2 and 5 decide it.
 - [ ] 2. Seeds 1 and 2 of yolov8n and yolov8n-hybrid at 640 px on VisDrone (about 8 GPU-hours).
 - [ ] 3. UA-DETRAC with a validation split from the training sequences (`--val-every 6`), yolov8n and yolov8n-hybrid
   (about 4 GPU-hours). Fixed street cameras are the product's setting.
 - [ ] 4. yolov8s and yolov8s-hybrid-core at 640 px on VisDrone (roughly 7 GPU-hours, to measure). Weights:
-  `python -m dtvd.data.download weights --names yolov8s.pt`.
+  `python -m dtvd.data.download weights --names yolov8s.pt`. On the CPU, compare them with yolov8n at the larger
+  input that takes the same time (step 1 showed that a larger input beats the blocks there).
 - [ ] 5. Ultra tier at 1024 px (`gpu_t4_1024.yaml`), INT8 exports of the tier picks, tier table in the report.
+  Models trained at 640 px peak at 1152-1280 px on test-dev. Time the hybrid in FP32 and FP16 in the same session:
+  in FP16 it looked slower than in FP32 (see the 2026-12-15 log).
 Steps 2-4 run two at a time, one per T4 of a Kaggle session.
 
 ## Phase 4: Deployment + robustness (E4–E6)
@@ -257,3 +264,21 @@ Steps 2-4 run two at a time, one per T4 of a Kaggle session.
   0.239, 0.238, 0.238 for epochs 1-4 (yolov8n alone: about 0.235), then NaN losses again at epoch 5 and 0.222.
   Stopped. Cause not found yet; not in the report. Curves in `runs/excluded_results/visdrone/` (local).
 - 2026-12-15: Kaggle quota used this week: about 28.5 of 30 h.
+- 2026-12-15: Phase 3b step 1 on Kaggle (no training; one T4 session of 1 h 17 min, quota now about 29.8 of 30 h).
+  VisDrone test-dev, models trained at 640 px, COCO AP at other input sizes (`dtvd.eval.sizes`), yolov8n /
+  yolov8n-hybrid-core: 512 px 15.05 / 15.03, 640 18.20 / 18.69, 768 20.52 / 20.91, 896 21.89 / 22.38, 1024 22.69 /
+  23.28, 1152 23.34 / 23.97, 1280 23.44 / 24.02; yolov8n also 18.90 at 672 and 19.49 at 704. With L18/L21 off the
+  hybrid loses 0.1 on test-dev (18.69 against 18.79). yolov8n-p2 / -p2-hybrid: 640 px 18.64 / 18.73, 1024 px
+  22.43 / 22.51 (small-object recall 0.266 / 0.263, the best of all, but AP on large objects 33.1 / 32.2).
+  Batch-1 latency (`dtvd.eval.profile`, all in that session). T4 FP16 hardly depends on the size: yolov8n 7.6-8.4 ms up
+  to 1152 px and 9.1 at 1280, hybrid-core 13.2-13.6, full hybrid 14.4-15.3, P2 9.6 / 10.3, P2 hybrid 17.1 / 17.2.
+  4 CPU threads FP32 (Xeon 2.0 GHz): yolov8n 81.6 / 120.7 / 165.4 / 215.4 / 275.1 ms at 512-1024 px, 130.0 at 672 and
+  140.1 at 704; hybrid-core 98.5 / 137.5 / 192.2 / 252.1 / 314.0 (+14-21 %); P2 161.4 / 399.2 and P2 hybrid
+  202.9 / 475.9 at 640 / 1024 px. These CPU times are 14-18 % above `results/visdrone/profile*.csv` (other session).
+  So on the GPU the hybrid is the most accurate model (+0.6 at 1152-1280 px, one seed), and on the CPU a slightly larger
+  input for yolov8n beats the blocks for the same time. The P2 output also loses to a larger input: yolov8n at 768 px
+  takes the same CPU time as P2 at 640 px (165 and 161 ms) and scores 20.5 against 18.6. The full hybrid took 14.4 ms in
+  FP16 at 640 px here, against 12.0 ms in FP32 in the training session (yolov8n 7.6 and 8.1): to check in one session.
+  Results in `results/visdrone_testdev/sizes/` and `speed/` (local only); report table `sizes_visdrone_testdev` and
+  figure `sizes_visdrone_testdev.pdf`, new section `sec:sizes` in chapter 5. The P2 paragraph now uses the GFLOPs of
+  `dtvd.eval.profile` like the other tables (Ultralytics' own count gave +1.4 GFLOPs for the blocks, ours +0.35).

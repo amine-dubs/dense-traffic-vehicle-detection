@@ -53,16 +53,16 @@ outcome, so a negative or mixed result is reported honestly, not hidden. Each me
 combination (`docs/EXPERIMENTS.md`, E2). The startup product is built from the best configuration found.
 
 ## How the repository covers the brief
-| Objective / contribution | Where | Status (8 Dec 2026) |
+| Objective / contribution | Where | Status (15 Dec 2026) |
 |---|---|---|
-| Improve detection accuracy | `models/modules`, `train.py`, `eval/coco.py`, experiments E1 and E2 | Pipeline ready. No accuracy results yet (needs GPU runs). |
-| Occlusion and scale | AP by occlusion level and by size in `eval/coco.py`, P2 head spec | Ready. Results pending. |
-| Real-time performance | `eval/profile.py`, `eval/overhead.py`, ONNX export | Measured on CPU: hybrid 53 ms per image at 640 px, 4 cores. Embedded hardware not tested. |
+| Improve detection accuracy | `models/modules`, `train.py`, `eval/coco.py`, experiments E1 and E2 | Trained on VisDrone and UA-DETRAC. The hybrid matches yolov8n on val and is 0.4 to 0.7 points higher on VisDrone test-dev with one seed; more seeds needed. |
+| Occlusion and scale | AP by occlusion level and by size in `eval/coco.py`, P2 head spec | P2 head lifts small-object recall on test-dev (0.149 to 0.183). Occlusion analysis still to write. |
+| Real-time performance | `eval/profile.py`, `eval/overhead.py`, ONNX export | Measured on 4 CPU threads and on a T4 at 512 to 1280 px (`results/visdrone_testdev/speed/`). Embedded hardware not tested. |
 | Reduce computation (PEFT, quantization) | `models/peft.py` (LoRA), `export.py` (INT8) | Implemented. INT8 model about 3 times smaller. Accuracy impact still to measure. |
-| Robustness (rain, fog, night) | `eval/corruptions.py`, `eval/robustness.py`, BDD100K and UA-DETRAC weather subsets | Synthetic ready. Real subsets need the datasets. |
-| Comprehensive evaluation against state of the art | `eval/*`, `thesis.py`, baselines YOLOv8n, YOLO11n/s, RT-DETR-L | Ready. Runs pending. |
+| Robustness (rain, fog, night) | `eval/corruptions.py`, `eval/robustness.py`, BDD100K and UA-DETRAC weather subsets | Synthetic weather scored on VisDrone. Real subsets still to do. |
+| Comprehensive evaluation against state of the art | `eval/*`, `thesis.py`, baselines YOLOv8n, YOLO11n/s, RT-DETR-L | YOLOv8n and YOLO11n done on VisDrone. YOLO11s and RT-DETR-L pending. |
 | Functional prototype | `app/traffic.py` | Works on video, streams and frame folders. Dashboard not built. |
-| Benchmarks | VisDrone converted. UA-DETRAC, BDD100K, AI City: converters ready. | Data for the other three still to obtain. |
-| Contribution 1, comparative benchmark | `scripts/run_benchmark.sh`, `configs/models/` | Pending runs |
-| Contribution 2, trade-off analysis | `report.py`, `thesis.py`, `docs/EXPERIMENTS.md` | Pending runs |
+| Benchmarks | VisDrone and UA-DETRAC converted and used. BDD100K, AI City: converters ready. | Data for the other two still to obtain. |
+| Contribution 1, comparative benchmark | `scripts/run_benchmark.sh`, `configs/models/` | Started, see `results/` |
+| Contribution 2, trade-off analysis | `report.py`, `thesis.py`, `docs/EXPERIMENTS.md` | Accuracy against speed by input size done for VisDrone |
 | Contribution 3, reproducible pipeline | whole repository, `scripts/smoke_test.sh`, notebook | Done and tested on a fresh clone |

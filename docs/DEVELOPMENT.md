@@ -1,6 +1,6 @@
 # Development notes
 
-Task list: `PLAN.md`. Project brief and objectives: `docs/PROJECT.md`. Pick up the first unchecked task unless you are given a specific one.
+Current state and next steps: `docs/CONTINUE.md`. Task list: `PLAN.md`. Project brief and objectives: `docs/PROJECT.md`. Pick up the first unchecked task unless you are given a specific one.
 
 ## Project
 Final-year (PFE) startup project: *Advanced Deep Learning Models for Real-Time Vehicle Detection in Dense
@@ -46,9 +46,19 @@ black -l 120 src tests
    `python -m dtvd.data.visualize` on the real output and look at the images.
 5. **Never write or edit experimental numbers by hand** (README, report, tables). Numbers come only from
    `results/**` produced by scripts. Tables come from `python -m dtvd.report`.
-6. **Never commit** `data/`, `weights/`, `runs/`, secrets or tokens. Final result tables may be added with `git add -f`.
+6. **Never commit** `data/`, `weights/`, `runs/`, secrets or tokens. `results/` is committed: scores, curves and timings only.
 7. Before a long training run: overfit test (`dtvd.data.subset --overfit` + `configs/experiments/overfit50.yaml`).
 8. Keep the CLI style: every tool is `python -m dtvd.<module> --help` with a usage docstring.
+9. **Commits**: a plain description of the change (what and why), no trailers, and the name of the person who commits.
+   Never bypass a git hook with `--no-verify`.
+
+## Writing the report
+- Plain, simple English in the first person plural ("we trained", "we measured"). Short, direct sentences, common words.
+- Say what we did, what we measured and what we concluded. Keep to the important results; failed runs stay in the log of
+  `PLAN.md`. Results that show no gain are important results and are reported.
+- Every number comes from `results/`, every reference is a paper we have read. Never invent either.
+- No filler, no hype words, no em dashes, no rhetorical questions. "Significantly" only with a statistical test.
+- Use the notation of `report/chapters/04_method.tex`.
 
 ## Known pitfalls (learned the hard way, do not reintroduce)
 - Ultralytics' `_setup_train` re-enables `requires_grad` on every non-`freeze` layer. PEFT freezing is
@@ -70,6 +80,11 @@ black -l 120 src tests
 - `dtvd.thesis` makes tables for every folder in `results/`, so copies kept there end up in the report. The
   exception is `results/<ds>_seed<k>`: it only adds training seed k to `tables/seeds_<ds>.tex` (seed 0 is
   `results/<ds>`).
+- `results/` is committed, so a clone already holds the scores of earlier runs. The runners score a model again when its
+  checkpoint is newer than the score file. Do not go back to a plain "file exists" check: it would keep old scores.
+- `dtvd.thesis` keeps an existing table when its source data is not on this machine (dataset statistics, overhead timings).
+  With only some datasets converted, `datasets.tex` gets only those rows: check its diff before committing. The figures
+  (PDF) change at every run because of their date: commit them only when the data changed.
 - `.gitignore` patterns for data/outputs must be anchored (`/data/`, not `data/`): the unanchored form once
   hid the whole `src/dtvd/data/` package from git. After touching `.gitignore`, run
   `git ls-files --others --ignored --exclude-standard -- src tests configs scripts` (must list nothing).

@@ -1,5 +1,6 @@
 # PLAN.md — living plan (update the checkboxes and the log as work progresses)
 
+Current state and how to run the next step: `docs/CONTINUE.md`.
 Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes: `docs/DEVELOPMENT.md`.
 
 ## Decisions (D) and assumptions (A) — pending supervisor confirmation where marked ⏳
@@ -115,8 +116,8 @@ every VisDrone run peaks between epochs 65 and 88 and then stays flat.
 - [ ] 3. UA-DETRAC with a validation split from the training sequences (`--val-every 6`), yolov8n and yolov8n-hybrid
   (about 4 GPU-hours). Fixed street cameras are the product's setting.
   Run: the same notebook with `STEP = "uadetrac"` and the UA-DETRAC dataset as input. The test-set scores go to
-  `results/uadetrac/` and replace the 2026-12-13 ones, where the test set was also used to pick the checkpoint (move
-  those to `runs/excluded_results/` first).
+  `results/uadetrac/` and replace the 2026-12-13 ones, where the test set was also used to pick the checkpoint (git
+  keeps those).
 - [ ] 4. yolov8s and yolov8s-hybrid-core at 640 px on VisDrone (roughly 7 GPU-hours, to measure). Weights:
   `python -m dtvd.data.download weights --names yolov8s.pt`. On the CPU, compare them with yolov8n at the larger
   input that takes the same time (step 1 showed that a larger input beats the blocks there).
@@ -289,9 +290,11 @@ Steps 2-4 run two at a time, one per T4 of a Kaggle session.
   Results in `results/visdrone_testdev/sizes/` and `speed/` (local only); report table `sizes_visdrone_testdev` and
   figure `sizes_visdrone_testdev.pdf`, new section `sec:sizes` in chapter 5. The P2 paragraph now uses the GFLOPs of
   `dtvd.eval.profile` like the other tables (Ultralytics' own count gave +1.4 GFLOPs for the blocks, ours +0.35).
-- 2026-12-15: Phase 3b steps 2 and 3 are ready. `notebooks/run_phase3b.ipynb` is loaded in two private Kaggle notebooks
-  (`phase3b-seeds` and `phase3b-uadetrac`, T4 x2). They start on Sat 19 Dec at 01:10, after the weekly GPU quota resets
-  at 01:00, so do not start them a second time. Checked before that on free CPU sessions: the image counts match the
-  earlier runs (VisDrone 6471 / 548 / 1610; UA-DETRAC 8232 training images, 1228 of them in the 10 held-out sequences,
-  and 5625 test images), and the runner finished both steps on 8 real images per split (2 epochs) with all the expected
-  files. Estimated GPU time: about 7 h for the seeds and 4 to 5 h for UA-DETRAC.
+- 2026-12-15: Phase 3b steps 2 and 3 are ready but **not started**: the weekly GPU quota of the first account is used up.
+  They can be started from any Kaggle account, see `docs/CONTINUE.md`. Checked on free CPU sessions: the image counts
+  match the earlier runs (VisDrone 6471 / 548 / 1610; UA-DETRAC 8232 training images, 1228 of them in the 10 held-out
+  sequences, and 5625 test images), and the runner finished both steps on 8 real images per split (2 epochs) with all the
+  expected files. Estimated GPU time: about 7 h for the seeds and 4 to 5 h for UA-DETRAC.
+- 2026-12-15: `results/` is now committed. The runners score a model again when its checkpoint is newer than the score
+  file (a clone already holds the old UA-DETRAC scores, which would have been kept), and `dtvd.thesis` no longer replaces
+  a table by a "Pending" box when the source data is not on the machine. Tests added.

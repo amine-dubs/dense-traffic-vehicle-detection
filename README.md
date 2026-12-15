@@ -190,12 +190,13 @@ src/dtvd/thesis.py     generates the thesis tables (LaTeX) and figures (PDF) fro
 report/                LaTeX thesis skeleton (chapters, bibliography, generated tables/figures)
 notebooks/             Kaggle / Colab training notebook
 scripts/               smoke test, benchmark runner
+docs/CONTINUE.md       current state, next steps and how to run them (start here)
 docs/EXPERIMENTS.md    research plan, ablations, thesis tables, timeline
 docs/DEVELOPMENT.md      developer notes (setup, checks, pitfalls); PLAN.md = task list
 tests/                 unit tests (SSD scan vs recurrence, identity-at-init, LoRA merge, converters, ...)
 ```
 
-`data/`, `weights/`, `runs/` and `results/` are git-ignored.
+`data/`, `weights/` and `runs/` are git-ignored. `results/` holds the scores, curves and timings of every run.
 
 ## License
 

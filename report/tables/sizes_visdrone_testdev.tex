@@ -1,0 +1,32 @@
+\begin{table}[htbp]
+\centering\small
+\caption{AP on visdrone\_testdev and latency at batch 1 for several input sizes.}
+\label{tab:sizes_visdrone_testdev}
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & Input (px) & AP & AP$_S$ & AR$_S$ & T4 (ms) & CPU-4 (ms) \\
+\midrule
+yolov8n & 512 & 15.0 & 4.5 & 0.101 & 7.7 & 81.6 \\
+yolov8n & 640 & 18.2 & 6.9 & 0.148 & 7.6 & 120.7 \\
+yolov8n & 672 & 18.9 & 7.6 & 0.158 & 8.4 & 130.0 \\
+yolov8n & 704 & 19.5 & 7.8 & 0.169 & 7.7 & 140.1 \\
+yolov8n & 768 & 20.5 & 8.9 & 0.185 & 7.6 & 165.4 \\
+yolov8n & 896 & 21.9 & 10.5 & 0.214 & 7.7 & 215.4 \\
+yolov8n & 1024 & 22.7 & 11.8 & 0.242 & 7.8 & 275.1 \\
+yolov8n & 1152 & 23.3 & 12.7 & 0.259 & 7.9 & -- \\
+yolov8n & 1280 & 23.4 & 13.5 & 0.274 & 9.1 & -- \\
+yolov8n-hybrid-core (ours) & 512 & 15.0 & 4.6 & 0.099 & 13.5 & 98.5 \\
+yolov8n-hybrid-core (ours) & 640 & 18.7 & 7.1 & 0.147 & 13.4 & 137.5 \\
+yolov8n-hybrid-core (ours) & 768 & 20.9 & 9.2 & 0.183 & 13.2 & 192.2 \\
+yolov8n-hybrid-core (ours) & 896 & 22.4 & 11.1 & 0.219 & 13.3 & 252.1 \\
+yolov8n-hybrid-core (ours) & 1024 & 23.3 & 12.1 & 0.238 & 13.4 & 314.0 \\
+yolov8n-hybrid-core (ours) & 1152 & 24.0 & 13.2 & 0.259 & 13.6 & -- \\
+yolov8n-hybrid-core (ours) & 1280 & 24.0 & 13.8 & 0.273 & 13.2 & -- \\
+yolov8n-p2 & 640 & 18.6 & 8.0 & 0.183 & 9.6 & 161.4 \\
+yolov8n-p2 & 1024 & 22.4 & 12.8 & 0.266 & 10.3 & 399.2 \\
+yolov8n-p2-hybrid (ours) & 640 & 18.7 & 8.1 & 0.184 & 17.1 & 202.9 \\
+yolov8n-p2-hybrid (ours) & 1024 & 22.5 & 12.7 & 0.263 & 17.2 & 475.9 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\footnotesize Models trained at 640 px. Latency: T4 GPU in FP16, 4 CPU threads in FP32. yolov8n-hybrid-core is the trained yolov8n-hybrid with its P4 and P5 GCBlocks switched off.
+\end{table}

@@ -1,0 +1,15 @@
+# yolov8n-hybrid without the GCBlocks on P4 and P5. The gate switch-off test on the trained hybrid showed the detector
+# does not use them (AP moved by 0.01 points when either was off), so this keeps the same accuracy for less work.
+# A trained yolov8n-hybrid checkpoint scores as this model when gates L18.GCBlock#0 and L21.GCBlock#0 are set to 0.
+base: yolov8n.yaml
+pretrained: yolov8n.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}
+  - module: SS2D
+    after: p3
+    args: {d_state: 16, expand: 1.0, directions: 2, downsample: 2}
+  - module: GCBlock
+    after: p3
+    args: {ratio: 0.25}

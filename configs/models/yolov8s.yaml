@@ -1,0 +1,4 @@
+# Larger CNN baseline for the normal-PC tier: YOLOv8s. Compare with yolov8s-hybrid-core.
+base: yolov8s.yaml
+pretrained: yolov8s.pt
+inserts: []

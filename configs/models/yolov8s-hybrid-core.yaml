@@ -1,0 +1,13 @@
+# The blocks of yolov8n-hybrid-core on YOLOv8s (normal-PC tier). Compare with yolov8s.
+base: yolov8s.yaml
+pretrained: yolov8s.pt
+inserts:
+  - module: SS2D
+    after: backbone_end
+    args: {d_state: 16, expand: 1.0, directions: 4}
+  - module: SS2D
+    after: p3
+    args: {d_state: 16, expand: 1.0, directions: 2, downsample: 2}
+  - module: GCBlock
+    after: p3
+    args: {ratio: 0.25}

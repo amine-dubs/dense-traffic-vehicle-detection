@@ -5,7 +5,7 @@ import pytest
 import torch
 from ultralytics.nn.tasks import DetectionModel
 
-from dtvd.models.builder import REPO_ROOT, apply_inserts, build_hybrid, gate_summary, layer_info, load_spec
+from dtvd.models.builder import REPO_ROOT, apply_inserts, build_hybrid, gate_summary, layer_info, load_spec, zero_gates
 from dtvd.models.peft import ConvLoRA, apply_freeze, apply_lora, merge_lora
 
 INSERTS = [
@@ -110,6 +110,36 @@ def test_optimizer_group_specs_are_the_hybrid_with_an_optim_section(name, lr_mul
     spec = load_spec(specs / f"{name}.yaml")
     assert spec.pop("optim") == {"lr_mult": lr_mult}
     assert {k: v for k, v in spec.items() if k != "name"} == {k: v for k, v in plain.items() if k != "name"}
+
+
+def test_core_spec_scores_as_the_hybrid_with_the_p4_p5_gcblocks_off():
+    # the trained yolov8n-hybrid, with the gates of the two blocks it does not use set to 0, is yolov8n-hybrid-core
+    specs = REPO_ROOT / "configs" / "models"
+    hybrid, _ = build_hybrid(specs / "yolov8n-hybrid.yaml", load_pretrained=False, verbose=False)
+    core, spec = build_hybrid(specs / "yolov8n-hybrid-core.yaml", load_pretrained=False, verbose=False)
+    dropped = ["L18.GCBlock#0", "L21.GCBlock#0"]
+    assert spec["name"] == "yolov8n-hybrid-core"
+    assert list(gate_summary(core)) == [k for k in gate_summary(hybrid) if k not in dropped]
+    for n, p in hybrid.named_parameters():
+        if n.endswith("gamma"):
+            p.data.fill_(0.5)
+    zero_gates(hybrid, dropped)
+    missing, unexpected = core.load_state_dict(hybrid.state_dict(), strict=False)
+    assert not missing and unexpected
+    assert all(k.startswith(("model.18.dtvd_post.", "model.21.dtvd_post.")) for k in unexpected)
+    x = torch.rand(1, 3, 160, 160)
+    with torch.no_grad():
+        torch.testing.assert_close(core.eval()(x)[0], hybrid.eval()(x)[0])
+
+
+def test_yolov8s_specs_put_the_core_blocks_on_yolov8s():
+    specs = REPO_ROOT / "configs" / "models"
+    plain, core = load_spec(specs / "yolov8s.yaml"), load_spec(specs / "yolov8s-hybrid-core.yaml")
+    assert (plain["base"], plain["pretrained"], plain["inserts"]) == ("yolov8s.yaml", "yolov8s.pt", [])
+    assert (core["base"], core["pretrained"]) == ("yolov8s.yaml", "yolov8s.pt")
+    assert core["inserts"] == load_spec(specs / "yolov8n-hybrid-core.yaml")["inserts"]
+    m, _ = build_hybrid(specs / "yolov8s-hybrid-core.yaml", load_pretrained=False, verbose=False)
+    assert list(gate_summary(m)) == ["L9.SS2D#0", "L15.SS2D#0", "L15.GCBlock#1"]
 
 
 def _hybrid_with_open_gates(base):

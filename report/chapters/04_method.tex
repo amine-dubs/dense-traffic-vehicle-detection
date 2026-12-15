@@ -95,9 +95,11 @@ Models are exported to ONNX and quantized with static post-training quantization
 
 \section{Evaluation protocol}
 \begin{itemize}
-  \item COCO AP@[.5:.95], AP$_{50}$ and AP$_{S/M/L}$, with maxDets=500 for dense scenes.
+  \item COCO AP@[.5:.95], AP$_{50}$ and AP$_{S/M/L}$. AP keeps up to 100 detections per image and class (the COCO
+        default), the other values up to 500 for dense scenes.
   \item AP per occlusion level: ground truth of the other levels is set to \emph{ignore}.
-  \item Params, FLOPs (operator-level count, including matmuls), batch-1 latency and memory.
+  \item Params, FLOPs (operator-level count, including matmuls), batch-1 latency (forward pass only, without image
+        loading and non-maximum suppression) and memory.
   \item Paired latency overhead against the baseline, to cancel machine noise.
   \item Robustness: mPC/rPC~\cite{michaelis2019robustness} over rain, fog and night at five severities, plus real
         BDD100K and UA-DETRAC subsets.

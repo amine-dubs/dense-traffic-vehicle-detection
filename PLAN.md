@@ -124,7 +124,22 @@ every VisDrone run peaks between epochs 65 and 88 and then stays flat.
 - [ ] 5. Ultra tier at 1024 px (`gpu_t4_1024.yaml`), INT8 exports of the tier picks, tier table in the report.
   Models trained at 640 px peak at 1152-1280 px on test-dev. Time the hybrid in FP32 and FP16 in the same session:
   in FP16 it looked slower than in FP32 (see the 2026-12-15 log).
-Steps 2-4 run two at a time, one per T4 of a Kaggle session.
+- [ ] 6. `yolov8n-eca`, `-gc`, `-linattn`, `-ssm` on VisDrone, seed 0, right after steps 2 and 3 (about 8 GPU-hours).
+  Contribution 1 of the brief is a comparison of hybrid architectures, and these were never trained.
+Step 4 must also compare plain yolov8s with yolov8n-hybrid on the GPU: at the same time per image a larger plain model
+may be more accurate. Steps 2-4 and 6 run two at a time, one per T4 of a Kaggle session.
+
+### Review: still to fix
+- [ ] `dtvd.eval.profile`, `overhead` and `export --eval` do not start on Windows (`import resource`). Use psutil there.
+- [ ] Image lists are split on spaces (`eval/coco.py`, `eval/robustness.py`, `data/subset.py`), so a folder name with a
+  space breaks them. Use `splitlines()`.
+- [ ] `data/subset.py` needs a symlink for `meta/`, which Windows may refuse. Fall back to a copy.
+- [ ] `AP` in `eval/coco.py` uses 100 detections per image and class (COCO default), not 500 as its docstring, the README
+  and `docs/EXPERIMENTS.md` say. With 500 it is at most 0.13 points higher for every model, so no conclusion changes.
+  Keep `AP` as it is and add `AP@500` as an extra value.
+- [ ] SS2D is not strictly linear: the step between chunks costs O((L/Q)^2). Inserted GFLOPs grow 4.5 times from 640 to
+  1280 px instead of 4. Correct the wording in `ssm.py`, the README and chapter 4.
+- [ ] Pin `ultralytics==8.4.235` in `pyproject.toml`, `requirements.txt` and the two other notebooks.
 
 ## Phase 4: Deployment + robustness (E4–E6)
 - [ ] INT8 mixed vs full, FP16 GPU: AP / size / latency
@@ -162,6 +177,14 @@ Steps 2-4 run two at a time, one per T4 of a Kaggle session.
 - [ ] Legal check: law 18-07 and the rule on public bodies' video systems, for exports and for any central storage
 
 ## Log
+- 2026-12-15: review of the code, data, results and report. Two label errors found in the UA-DETRAC conversion, checked on
+  the original annotations, and fixed with tests. (1) The hidden share of an overlap was always given to the vehicle that
+  carries the record, but `occlusion_status` 1 means the other vehicle is the hidden one, so the AP per occlusion level
+  was wrong. (2) Vehicles inside the ignored regions, which we paint grey, were kept as labels: 811 of 6,114 boxes in a
+  sample of 18 test sequences were at least half covered. They are now left out, as in the official toolkit. The
+  UA-DETRAC runs of 2026-12-13 used these labels and are no longer used in chapter 5. The image counts do not change, the
+  box counts go down. VisDrone was checked too (2 of 638 vehicles half covered) and its results stand. The test-dev gain
+  of the hybrids over yolov8n is 0.43 to 0.64 points, so "0.4 to 0.7" was corrected to "0.4 to 0.6".
 - 2026-12-01: full VisDrone downloaded and converted; dataset table generated. Tool-specific notes kept local only,
   history cleaned.
 - 2026-12-01: fixes: `.gitignore` hid `src/dtvd/data/` (fixed, fresh-clone smoke test), weights download

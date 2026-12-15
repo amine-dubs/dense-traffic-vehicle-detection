@@ -11,6 +11,9 @@ also used as val. With ``--val-every N``, every N-th training sequence (sorted b
 sequences, so the best checkpoint is not picked on the test set.
 Consecutive frames are nearly identical (25 fps), so ``--stride`` (default 10) subsamples frames;
 this also keeps CPU / free-GPU experiments tractable.
+
+Ignored regions are painted grey, and a vehicle with at least half of its box inside them is left out, as in the
+official toolkit: it cannot be seen any more, so it must not be learned or scored.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import numpy as np
 from tqdm import tqdm
 
 from .common import Box, Sample, YoloWriter, occ_level_from_ratio, preset_map
@@ -41,18 +45,44 @@ def _is_test(xml: Path, src: Path) -> bool:
     return "test" in str(xml.relative_to(src).parent).lower()
 
 
-def _occlusion_ratio(target, x1, y1, x2, y2) -> float:
-    occ = target.find("occlusion")
-    if occ is None:
-        return 0.0
-    area = max((x2 - x1) * (y2 - y1), 1e-6)
-    covered = 0.0
-    for r in occ.findall("region_overlap"):
-        ox1, oy1 = float(r.get("left")), float(r.get("top"))
-        ox2, oy2 = ox1 + float(r.get("width")), oy1 + float(r.get("height"))
-        iw, ih = max(0.0, min(x2, ox2) - max(x1, ox1)), max(0.0, min(y2, oy2) - max(y1, oy1))
-        covered += iw * ih
-    return round(min(covered / area, 1.0), 3)
+def _xyxy(e) -> tuple[float, float, float, float]:
+    """Corners of an XML element with left / top / width / height."""
+    x, y = float(e.get("left")), float(e.get("top"))
+    return x, y, x + float(e.get("width")), y + float(e.get("height"))
+
+
+def _hidden_ratios(targets) -> dict[str, float]:
+    """Share of each vehicle's box that is hidden, by target id.
+
+    An overlap is written once per pair, on either of the two vehicles. ``occlusion_status`` says which one is hidden:
+    0: this target, behind vehicle ``occlusion_id``; 1: vehicle ``occlusion_id``, behind this target; -1: this target,
+    behind the background. (Checked on the annotations: the vehicle in front has the lower bottom edge.)
+    """
+    boxes = {t.get("id"): _xyxy(t.find("box")) for t in targets}
+    covered = dict.fromkeys(boxes, 0.0)
+    for t in targets:
+        for r in t.iterfind("occlusion/region_overlap"):
+            hidden = r.get("occlusion_id") if r.get("occlusion_status") == "1" else t.get("id")
+            if hidden in boxes:
+                (x1, y1, x2, y2), (ox1, oy1, ox2, oy2) = boxes[hidden], _xyxy(r)
+                covered[hidden] += max(0.0, min(x2, ox2) - max(x1, ox1)) * max(0.0, min(y2, oy2) - max(y1, oy1))
+    return {
+        k: round(min(covered[k] / max((x2 - x1) * (y2 - y1), 1e-6), 1.0), 3) for k, (x1, y1, x2, y2) in boxes.items()
+    }
+
+
+def _painted_mask(ignore) -> np.ndarray:
+    """Pixels that YoloWriter paints grey for these ignored regions."""
+    mask = np.zeros((H, W), dtype=bool)
+    for x1, y1, x2, y2 in ignore:
+        mask[max(0, int(y1)) : int(np.ceil(y2)), max(0, int(x1)) : int(np.ceil(x2))] = True
+    return mask
+
+
+def _painted_share(mask: np.ndarray, box) -> float:
+    x1, y1, x2, y2 = box
+    part = mask[max(0, round(y1)) : round(y2), max(0, round(x1)) : round(x2)]
+    return float(part.mean()) if part.size else 0.0
 
 
 def convert(
@@ -88,8 +118,8 @@ def convert(
         ir = root.find("ignored_region")
         if ir is not None:
             for b in ir.findall("box"):
-                x, y = float(b.get("left")), float(b.get("top"))
-                ignore.append((x, y, x + float(b.get("width")), y + float(b.get("height"))))
+                ignore.append(_xyxy(b))
+        painted = _painted_mask(ignore if mask_ignored else [])
         for frame in root.findall("frame"):
             num = int(frame.get("num"))
             if (num - 1) % stride:
@@ -99,18 +129,18 @@ def convert(
                 continue
             boxes = []
             tl = frame.find("target_list")
-            for t in tl.findall("target") if tl is not None else []:
-                b, a = t.find("box"), t.find("attribute")
-                x1, y1 = float(b.get("left")), float(b.get("top"))
-                x2, y2 = x1 + float(b.get("width")), y1 + float(b.get("height"))
-                occ = _occlusion_ratio(t, x1, y1, x2, y2)
+            targets = tl.findall("target") if tl is not None else []
+            hidden = _hidden_ratios(targets)
+            for t in targets:
+                a, xyxy = t.find("attribute"), _xyxy(t.find("box"))
+                if _painted_share(painted, xyxy) >= 0.5:
+                    writer.dropped["<ignored region>"] += 1
+                    continue
+                occ = hidden[t.get("id")]
                 boxes.append(
                     Box(
                         a.get("vehicle_type"),
-                        x1,
-                        y1,
-                        x2,
-                        y2,
+                        *xyxy,
                         occlusion=occ,
                         truncation=float(a.get("truncation_ratio", 0) or 0),
                         occ_level=occ_level_from_ratio(occ),

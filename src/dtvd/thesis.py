@@ -167,7 +167,7 @@ def main_table(df: pd.DataFrame, ds: str) -> str:
         cols.append((fps, "FPS" + (" (GPU)" if "gpu" in fps else ""), "f1", "max"))
     return latex_table(
         df, cols, f"Accuracy and efficiency on {tex_escape(ds)} (COCO AP in \\%, 640$\\times$640, batch 1).",
-        f"tab:main_{ds}", "AP: COCO AP@[.5:.95] with maxDets=500. Best value per column in bold.",
+        f"tab:main_{ds}", "AP: COCO AP@[.5:.95], up to 100 detections per image and class (500 for the other columns). Best value per column in bold.",
     )  # fmt: skip
 
 

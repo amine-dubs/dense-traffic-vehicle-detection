@@ -10,11 +10,21 @@ pitfalls) and `PLAN.md` (task list, decisions, log of every run).
 - All scores, curves and timings are in `results/`. The numbers behind each conclusion are in the log of `PLAN.md`.
 
 What we found:
-- On VisDrone val the hybrid matches yolov8n (AP 0.2213 against 0.2206). On test-dev it is 0.4 to 0.7 points higher
+- On VisDrone val the hybrid matches yolov8n (AP 0.2213 against 0.2206). On test-dev it is 0.4 to 0.6 points higher
   depending on the variant, with one seed per model.
 - On the T4 the hybrid stays 0.4 to 0.6 points ahead from 640 px up (24.0 against 23.4 at 1280 px), and it is slower
   (about 13 ms against 8 to 9 ms per image). On 4 CPU threads, yolov8n at a slightly larger input beats it for the same time.
-- So the hybrid can only win the GPU ("Ultra") tier, and only if the gain is larger than the spread between seeds.
+- So the hybrid can only win the GPU ("Ultra") tier, and only if the gain is larger than the spread between seeds and a
+  larger plain model (yolov8s) is not better at the same time per image. That comparison is not done yet.
+
+Review of 15 December 2026 (details in the log of `PLAN.md`):
+- The direction is right: a fair benchmark and a trade-off study are the contributions of the brief, whatever the hybrid
+  scores. The VisDrone results stand. The old UA-DETRAC scores in `results/uadetrac/` must not be used.
+- The UA-DETRAC converter had two label errors, now fixed. Convert the data again before any training (the notebook does).
+- Order of the next runs: (1) seeds, (2) UA-DETRAC, (3) the four single-mechanism models `yolov8n-eca`, `-gc`, `-linattn`
+  and `-ssm` on VisDrone (contribution 1 needs them; about 8 GPU hours), (4) yolov8s against the hybrid on GPU and CPU,
+  (5) INT8, LoRA and real weather. The state-of-the-art chapter needs no GPU and can be written now.
+- Still to fix in the code: see "Review: still to fix" in `PLAN.md`.
 
 ## Next: the two training jobs of Phase 3b (steps 2 and 3)
 **They have not been started.** They need a Kaggle account with a verified phone number (for the GPU and Internet access)

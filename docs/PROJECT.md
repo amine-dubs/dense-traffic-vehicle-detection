@@ -55,7 +55,7 @@ combination (`docs/EXPERIMENTS.md`, E2). The startup product is built from the b
 ## How the repository covers the brief
 | Objective / contribution | Where | Status (15 Dec 2026) |
 |---|---|---|
-| Improve detection accuracy | `models/modules`, `train.py`, `eval/coco.py`, experiments E1 and E2 | Trained on VisDrone and UA-DETRAC. The hybrid matches yolov8n on val and is 0.4 to 0.7 points higher on VisDrone test-dev with one seed; more seeds needed. |
+| Improve detection accuracy | `models/modules`, `train.py`, `eval/coco.py`, experiments E1 and E2 | Trained on VisDrone and UA-DETRAC. The hybrid matches yolov8n on val and is 0.4 to 0.6 points higher on VisDrone test-dev with one seed; more seeds needed. |
 | Occlusion and scale | AP by occlusion level and by size in `eval/coco.py`, P2 head spec | P2 head lifts small-object recall on test-dev (0.149 to 0.183). Occlusion analysis still to write. |
 | Real-time performance | `eval/profile.py`, `eval/overhead.py`, ONNX export | Measured on 4 CPU threads and on a T4 at 512 to 1280 px (`results/visdrone_testdev/speed/`). Embedded hardware not tested. |
 | Reduce computation (PEFT, quantization) | `models/peft.py` (LoRA), `export.py` (INT8) | Implemented. INT8 model about 3 times smaller. Accuracy impact still to measure. |

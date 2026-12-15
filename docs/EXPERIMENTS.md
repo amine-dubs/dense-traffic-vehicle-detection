@@ -11,7 +11,8 @@ by `python -m dtvd.report`.
   Also per-class AP and AP per occlusion level (none, partial, heavy).
 * Efficiency: params, GFLOPs (operator-level FlopCounter), latency/FPS at batch 1 (GPU FP32/FP16;
   CPU 4 threads FP32; ONNX Runtime FP32/INT8), peak memory, model size.
-* Report mean ± std over 3 seeds for the final table once GPU time allows. Use 1 seed for ablations.
+* Report mean ± std over 3 seeds for the final table once GPU time allows (`SEED=1 scripts/run_benchmark.sh ...`,
+  table `seeds_<ds>`). Use 1 seed for ablations.
 
 ## Main datasets
 

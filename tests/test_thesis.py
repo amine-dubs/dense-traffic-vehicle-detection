@@ -123,3 +123,41 @@ def test_sizes_figure_draws_at_most_three_models_full_curves_first(tmp_path):
     assert (tmp_path / "f.pdf").read_bytes()[:4] == b"%PDF"
     assert sizes_figure(sizes_frame(acc, None), tmp_path / "g.pdf") == []  # no latency, no figure
     assert not (tmp_path / "g.pdf").exists()
+
+
+def test_seeds_table_gives_mean_std_and_gain_paired_by_seed(tmp_path):
+    """results/<ds> holds seed 0 and results/<ds>_seed<k> seed k; the seed folders get no tables of their own."""
+    res = tmp_path / "results"
+    ap = {0: (0.1820, 0.1870, 0.2344, 0.2402), 1: (0.1840, 0.1900, 0.2350, 0.2380), 2: (0.1810, 0.1880, 0.2330, 0.2410)}
+    for seed, (plain640, core640, plain1280, core1280) in ap.items():
+        d = res / f"visdrone_testdev{f'_seed{seed}' if seed else ''}" / "sizes"
+        d.mkdir(parents=True)
+        plain = {640: plain640, 1280: plain1280} | ({1024: 0.2269} if seed == 0 else {})  # 1024 px only for seed 0
+        for m, rows in (("yolov8n", plain), ("yolov8n-hybrid-core", {640: core640, 1280: core1280})):
+            t = pd.DataFrame({"model": m, "imgsz": list(rows), "AP": list(rows.values())})
+            t.to_csv(d / f"{m}.csv", index=False)
+    (res / "visdrone_testdev_seed1_old").mkdir()  # not a seed folder
+    for seed, hybrid in ((0, 0.1890), (1, 0.1910)):  # scores at 640 px can also come from dtvd.eval.coco
+        d = res / f"visdrone_testdev{f'_seed{seed}' if seed else ''}"
+        for name, ckpt, value in (("yolov8n-hybrid", "best", hybrid), ("yolov8n_last", "last", 0.9)):
+            model = f"runs/visdrone/{name.removesuffix('_last')}/weights/{ckpt}.pt"
+            (d / f"{name}_coco.json").write_text(json.dumps({"model": model, "imgsz": 640, "AP": value}))
+    files = generate(res, tmp_path / "data", tmp_path / "report")
+    assert "tables/seeds_visdrone_testdev.tex" in files
+    assert not any("_seed1" in f or "_seed2" in f for f in files)
+    t = (tmp_path / "report" / "tables" / "seeds_visdrone_testdev.tex").read_text()
+    rows = [line for line in t.splitlines() if "&" in line][1:]
+    assert rows == [
+        r"yolov8n & 640 & 18.2 & 18.4 & 18.1 & 18.2 & 0.2 & -- & -- \\",
+        r"yolov8n & 1280 & 23.4 & 23.5 & 23.3 & 23.4 & 0.1 & -- & -- \\",
+        r"yolov8n-hybrid (ours) & 640 & 18.9 & 19.1 & -- & 19.0 & 0.1 & +0.7 & 0.0 \\",  # last.pt scores are left out
+        r"yolov8n-hybrid-core (ours) & 640 & 18.7 & 19.0 & 18.8 & 18.8 & 0.2 & +0.6 & 0.1 \\",
+        r"yolov8n-hybrid-core (ours) & 1280 & 24.0 & 23.8 & 24.1 & 24.0 & 0.2 & +0.6 & 0.3 \\",
+    ]
+
+
+def test_no_seeds_table_without_extra_seeds(tmp_path):
+    d = tmp_path / "results" / "visdrone" / "sizes"
+    d.mkdir(parents=True)
+    pd.DataFrame({"model": ["yolov8n"], "imgsz": [640], "AP": [0.22]}).to_csv(d / "yolov8n.csv", index=False)
+    assert not any("seeds" in f for f in generate(tmp_path / "results", tmp_path / "data", tmp_path / "report"))

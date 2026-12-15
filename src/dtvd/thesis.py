@@ -20,7 +20,8 @@ Inputs (all produced by the pipeline):
     results/<ds>/gates_off/<model>.csv (dtvd.eval.gates_off) -> tables/gates_off_<ds>.tex
     results/<ds>/sizes/<model>.csv (dtvd.eval.sizes) + results/<ds>/speed/*.csv (dtvd.eval.profile)
                                                    -> tables/sizes_<ds>.tex, figures/sizes_<ds>.pdf
-Folders named pilot* hold short pilot runs: they get no main table.
+    results/<ds>/ (seed 0) + results/<ds>_seed<k>/ (seed k, scripts/run_phase3b.sh) -> tables/seeds_<ds>.tex
+Folders named pilot* hold short pilot runs: they get no main table. Folders named *_seed<k> only feed the seeds table.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import shutil
 from pathlib import Path
 
@@ -35,14 +37,8 @@ import pandas as pd
 
 from .viz import SERIES, TEXT_2
 
-PROPOSED_KEYS = ("hybrid",)
-EXCLUDE = (
-    "smoke",
-    "tiny",
-    "mini",
-    "sanity",
-    "overfit",
-)  # result folders that are tests, not thesis results  # model names containing these are "ours" in tables and figures
+PROPOSED_KEYS = ("hybrid",)  # model names containing these are "ours" in tables and figures
+EXCLUDE = ("smoke", "tiny", "mini", "sanity", "overfit", "_seed")  # result folders without tables of their own
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -70,6 +66,8 @@ def _fmt(v, kind: str) -> str:
         return f"{float(v):.2f}"
     if kind == "f3":
         return f"{float(v):.3f}"
+    if kind == "points":  # difference of two fractions -> signed percentage points
+        return f"{100 * float(v):+.1f}"
     if kind == "int":
         return f"{int(v):,}".replace(",", "\\,")
     return tex_escape(v)
@@ -305,6 +303,50 @@ def sizes_table(df: pd.DataFrame, ds: str) -> str:
     )  # fmt: skip
 
 
+def seeds_frame(results: Path, ds: str) -> pd.DataFrame:
+    """AP per model and input size (rows) and training seed (columns); only rows scored for at least two seeds.
+
+    Seed 0 is results/<ds>, seed k is results/<ds>_seed<k>. Scores come from dtvd.eval.sizes (sizes/*.csv) and, for
+    models scored only once, from dtvd.eval.coco (*_coco.json, without the last checkpoints).
+    """
+    found = ((re.fullmatch(re.escape(ds) + r"_seed(\d+)", d.name), d) for d in sorted(results.iterdir()) if d.is_dir())
+    seeds = {int(m[1]): d for m, d in found if m}
+    if not seeds:
+        return pd.DataFrame()
+    rows = []
+    for seed, d in {0: results / ds, **seeds}.items():
+        for f in sorted((d / "sizes").glob("*.csv")):
+            rows += [(r.model, int(r.imgsz), seed, r.AP) for r in pd.read_csv(f).itertuples()]
+        for f in sorted(d.glob("*_coco.json")):
+            if not f.name.endswith("_last_coco.json"):
+                r = json.loads(f.read_text())
+                rows.append((_model_name(r["model"]), int(r.get("imgsz", 640)), seed, r["AP"]))
+    df = pd.DataFrame(rows, columns=["model", "imgsz", "seed", "AP"]).drop_duplicates(["model", "imgsz", "seed"])
+    piv = df.pivot(index=["model", "imgsz"], columns="seed", values="AP")
+    return piv[piv.notna().sum(axis=1) >= 2]
+
+
+def seeds_table(piv: pd.DataFrame, ds: str) -> str:
+    """Mean and spread of AP over training seeds, and the gain of our models over the plain one with the same seed."""
+    models = piv.index.get_level_values("model").unique()
+    rows = []
+    for (m, size), ap in piv.iterrows():
+        plain = next((b for b in models if not _is_ours(b) and m.startswith(f"{b}-")), None)
+        has_plain = _is_ours(m) and (plain, size) in piv.index
+        gain = (ap - piv.loc[(plain, size)]).dropna() if has_plain else pd.Series(dtype=float)
+        rows.append({"model": m, "imgsz": size, **{f"seed{k}": v for k, v in ap.items()}, "mean": ap.mean(),
+                     "std": ap.std(), "gain": gain.mean(), "gain_std": gain.std()})  # fmt: skip
+    cols = [("model", "Model", "str", None), ("imgsz", "Input (px)", "str", None)]
+    cols += [(f"seed{k}", f"Seed {k}", "pct", None) for k in piv.columns]
+    cols += [("mean", "Mean", "pct", None), ("std", "Std", "pct", None), ("gain", "Gain", "points", None),
+             ("gain_std", "Gain std", "pct", None)]  # fmt: skip
+    return latex_table(
+        pd.DataFrame(rows), cols, f"AP (\\%) on {tex_escape(ds)} over training seeds.", f"tab:seeds_{ds}",
+        "Std: sample standard deviation over the seeds. Gain: difference to the plain model trained with the same "
+        "seed, in points (mean and standard deviation over the seeds).",
+    )  # fmt: skip
+
+
 def _model_name(s) -> str:
     p = Path(str(s))
     if p.suffix in {".pt", ".onnx"} and p.parent.name == "weights":
@@ -455,6 +497,8 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
             w(f"sizes_{ds}.tex", sizes_table(sz, ds))
             if sizes_figure(sz, fdir / f"sizes_{ds}.pdf"):
                 written.append(f"figures/sizes_{ds}.pdf")
+        if not (piv := seeds_frame(results, ds)).empty:
+            w(f"seeds_{ds}.tex", seeds_table(piv, ds))
         if (d / "robustness_summary.csv").exists():
             w(f"robustness_{ds}.tex", robustness_table(pd.read_csv(d / "robustness_summary.csv"), ds))
         if (d / "robustness.csv").exists() and robustness_figure(

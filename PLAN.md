@@ -32,6 +32,10 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 
 - D12 Supervisor's direction (12 Dec 2026): work with the public benchmark datasets first (VisDrone, UA-DETRAC, BDD100K).
   Do not ask outside people or bodies for real-case video until we can show a promising model.
+- D13 Model tiers for the product (15 Dec 2026): one model per kind of client hardware. Light = mini PC (4-core CPU,
+  ONNX Runtime INT8), Normal = ordinary PC (CPU only), Ultra = PC with an NVIDIA GPU (FP16). Each tier uses the most
+  accurate model that meets the tier's speed target, read from measured accuracy-speed curves (Phase 3b). Speed
+  targets still to set; first guess: at least 10 frames per second per camera on that hardware. ⏳
 
 Project brief and objective coverage: `docs/PROJECT.md`.
 
@@ -83,14 +87,29 @@ Project brief and objective coverage: `docs/PROJECT.md`.
   (2) yolov8n vs yolov8n-p2 vs yolov8n-p2-hybrid at 640 px; (3) yolov8n vs yolov8n-hybrid at 1024 px
   (`gpu_t4_1024.yaml`, `IMGSZ=1024 TAG=_1024`); (4) UA-DETRAC again with `--val-every 6` (val from training sequences).
   Done (see the 2026-12-15 log): (1), (2) and the test-dev scores. On test-dev every hybrid is 0.4-0.7 points above
-  yolov8n, and P2 lifts small-object recall (0.149 -> 0.183) but the two do not add up. Left for next week's quota:
-  (3) 1024 px, (4) UA-DETRAC with a proper val split, a second seed of yolov8n and yolov8n-hybrid (to check the
-  test-dev gap), and the speed of the P2 models.
+  yolov8n, and P2 lifts small-object recall (0.149 -> 0.183) but the two do not add up. The rest ((3) 1024 px,
+  (4) UA-DETRAC with a proper val split, more seeds, the speed of the P2 models) is now in Phase 3b.
 - [ ] eca / gc / linattn / ssm ablations
 - [ ] directions, d_state, insertion point sensitivity
 - [ ] p2 variant, yolo11n-hybrid
 - [ ] PEFT: full vs freeze_backbone vs LoRA r4/8/16
 - [x] Speed up the SS2D CPU path: hybrid overhead +64 % → +24 % (paired, CPU-4); SS2D +17 % → +9 %
+
+## Phase 3b: Model tiers and where the hybrid wins (E8, D13)
+The hybrid wins a tier if, at that tier's speed, it beats the plain model by more than the spread between seeds.
+Its test-dev gain (0.4-0.7 points) comes from one seed per model, and a larger input may give yolov8n the same gain
+for the same time, so both are checked before more block variants are trained. Training longer would not help:
+every VisDrone run peaks between epochs 65 and 88 and then stays flat.
+- [ ] 1. AP on VisDrone test-dev at 512, 640, 768, 896 and 1024 px for yolov8n and yolov8n-hybrid-core (the trained
+  hybrid with its P4/P5 GCBlocks off: `dtvd.eval.sizes --off L18.GCBlock#0 L21.GCBlock#0`), and latency at the same
+  sizes on 4 CPU threads (FP32) and on the T4 (FP16) with `dtvd.eval.profile`, P2 specs included. No training.
+- [ ] 2. Seeds 1 and 2 of yolov8n and yolov8n-hybrid at 640 px on VisDrone (about 8 GPU-hours).
+- [ ] 3. UA-DETRAC with a validation split from the training sequences (`--val-every 6`), yolov8n and yolov8n-hybrid
+  (about 4 GPU-hours). Fixed street cameras are the product's setting.
+- [ ] 4. yolov8s and yolov8s-hybrid-core at 640 px on VisDrone (roughly 7 GPU-hours, to measure). Weights:
+  `python -m dtvd.data.download weights --names yolov8s.pt`.
+- [ ] 5. Ultra tier at 1024 px (`gpu_t4_1024.yaml`), INT8 exports of the tier picks, tier table in the report.
+Steps 2-4 run two at a time, one per T4 of a Kaggle session.
 
 ## Phase 4: Deployment + robustness (E4–E6)
 - [ ] INT8 mixed vs full, FP16 GPU: AP / size / latency

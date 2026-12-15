@@ -66,6 +66,15 @@ occluded and small vehicles. Add qualitative examples of dense scenes.
 ## E7: Cross-dataset generalisation (optional)
 Train with `--classes single` on VisDrone or UA-DETRAC and test on the others and on AI City.
 
+## E8: Model tiers (light / normal / ultra)
+One model per kind of hardware: mini PC (4-core CPU, INT8), ordinary PC (CPU only) and PC with an NVIDIA GPU (FP16).
+The candidates come from two settings, model size (yolov8n and yolov8s, plain or with the hybrid blocks) and input
+size (512-1024 px). Each candidate is scored on VisDrone test-dev at each size (`dtvd.eval.sizes`) and timed at the
+same sizes (`dtvd.eval.profile`). A tier's model is the most accurate candidate that meets the tier's speed target,
+and the hybrid wins a tier if it beats the plain model there by more than the spread between seeds.
+→ Table 6: per tier, the plain and the hybrid pick with AP, latency and FPS. Figure 1 gets one curve per model (AP
+against latency as the input size grows).
+
 ## GPU budget (Kaggle: 30 h/week)
 
 The per-epoch cost should be measured during the first run (the training logs give it). Rough planning numbers for a nano
@@ -89,5 +98,5 @@ more (see the CPU latency ratio in `results/*/profile*.csv`). Budget accordingly
 
 ## Thesis tables checklist
 - [ ] Dataset statistics (from `stats.json`)
-- [ ] T1 baselines · [ ] T2 ablation · [ ] T3 PEFT · [ ] T4 quantization · [ ] T5 robustness
+- [ ] T1 baselines · [ ] T2 ablation · [ ] T3 PEFT · [ ] T4 quantization · [ ] T5 robustness · [ ] T6 tiers
 - [ ] F1 Pareto plots · [ ] F2 robustness curves · [ ] F3 qualitative dense / occluded examples

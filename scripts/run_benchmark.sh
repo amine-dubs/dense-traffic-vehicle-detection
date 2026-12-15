@@ -9,11 +9,12 @@
 # models are skipped and a cut one (last.pt with epochs left) is resumed.
 # Environment: IMGSZ (640), THREADS (CPU threads for edge-emulation profiling, 4), SEVERITIES ("1 3 5"),
 # TAG (suffix for the runs/ and results/ folders, e.g. _1024 for runs at another input size),
-# ACCURACY_ONLY (1: skip the speed and weather steps, which take hours).
+# SEED (training seed instead of the config's; runs and results go to <ds>_seed<n>, which dtvd.thesis reads as seed n
+# of <ds>), ACCURACY_ONLY (1: skip the speed and weather steps, which take hours).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DATA=$1; EXP=$2; shift 2
-DS=$(basename "$(dirname "$DATA")")${TAG:-}
+DS=$(basename "$(dirname "$DATA")")${TAG:-}${SEED:+_seed$SEED}
 IMGSZ=${IMGSZ:-640}; THREADS=${THREADS:-4}; SEVERITIES=${SEVERITIES:-"1 3 5"}
 RUNS=runs/$DS; OUT=results/$DS; mkdir -p "$OUT"
 
@@ -30,7 +31,7 @@ for M in "$@"; do
     fi
     case $STATE in
         cut*) python -m dtvd.train --resume "$LAST" ;;
-        new*) python -m dtvd.train --model "$SPEC" --data "$DATA" --exp "$EXP" --set name=$M project=$RUNS exist_ok=True ;;
+        new*) python -m dtvd.train --model "$SPEC" --data "$DATA" --exp "$EXP" --set name=$M project=$RUNS exist_ok=True ${SEED:+seed=$SEED} ;;
     esac
     [ -f "$OUT/${M}_coco.json" ] || python -m dtvd.eval.coco --model "$BEST" --data "$DATA" --imgsz $IMGSZ --out "$OUT/${M}_coco.json"
     W+=("$BEST")

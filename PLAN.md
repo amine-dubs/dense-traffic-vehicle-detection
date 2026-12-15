@@ -108,8 +108,15 @@ every VisDrone run peaks between epochs 65 and 88 and then stays flat.
   threads yolov8n at a slightly larger input beats the hybrid for the same time (672 px: 130 ms and 18.9, hybrid at
   640 px: 137.5 ms and 18.7). So the hybrid can only win the Ultra tier; steps 2 and 5 decide it.
 - [ ] 2. Seeds 1 and 2 of yolov8n and yolov8n-hybrid at 640 px on VisDrone (about 8 GPU-hours).
+  Run: `notebooks/run_phase3b.ipynb` on Kaggle (T4 x2, Save & Run All) with `STEP = "seeds"`. Scored on val and on
+  test-dev at 640, 1024, 1152 and 1280 px, the hybrid with and without its P4/P5 GCBlocks. Seed k goes to
+  `results/visdrone_seed<k>/` and `results/visdrone_testdev_seed<k>/`; `dtvd.thesis` then writes `seeds_<ds>.tex`
+  (mean, std, and the gain over yolov8n with the same seed).
 - [ ] 3. UA-DETRAC with a validation split from the training sequences (`--val-every 6`), yolov8n and yolov8n-hybrid
   (about 4 GPU-hours). Fixed street cameras are the product's setting.
+  Run: the same notebook with `STEP = "uadetrac"` and the UA-DETRAC dataset as input. The test-set scores go to
+  `results/uadetrac/` and replace the 2026-12-13 ones, where the test set was also used to pick the checkpoint (move
+  those to `runs/excluded_results/` first).
 - [ ] 4. yolov8s and yolov8s-hybrid-core at 640 px on VisDrone (roughly 7 GPU-hours, to measure). Weights:
   `python -m dtvd.data.download weights --names yolov8s.pt`. On the CPU, compare them with yolov8n at the larger
   input that takes the same time (step 1 showed that a larger input beats the blocks there).

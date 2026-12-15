@@ -31,6 +31,8 @@ black -l 120 src tests
 | `src/dtvd/export.py`, `report.py` | ONNX/INT8, comparison tables |
 | `src/dtvd/app/` | traffic prototype (tracking, counting, density, flow) |
 | `src/dtvd/thesis.py`, `report/` | generated LaTeX tables/figures + thesis skeleton (`report/README.md` rules) |
+| `scripts/run_benchmark.sh` | train and score a list of specs on one dataset (`SEED=1`: with another training seed) |
+| `scripts/run_phase3b.sh`, `notebooks/run_phase3b.ipynb` | the seed runs and the UA-DETRAC runs on Kaggle, one model per GPU |
 | `configs/models/*.yaml` | model specs (base + inserts + peft) |
 | `configs/experiments/*.yaml` | hyper-parameters per compute tier |
 
@@ -65,6 +67,9 @@ black -l 120 src tests
 - Inserted blocks expose `delta(x)` (residual blocks) or `gate(x)` (channel gates) so `InsertedBlock` avoids
   extra full-resolution passes. New modules should provide one of them (a test checks equivalence).
 - SS2D defaults (`head_dim=64`, `chunk=32`) and `downsample: 2` on P3 were chosen by CPU benchmarks.
+- `dtvd.thesis` makes tables for every folder in `results/`, so copies kept there end up in the report. The
+  exception is `results/<ds>_seed<k>`: it only adds training seed k to `tables/seeds_<ds>.tex` (seed 0 is
+  `results/<ds>`).
 - `.gitignore` patterns for data/outputs must be anchored (`/data/`, not `data/`): the unanchored form once
   hid the whole `src/dtvd/data/` package from git. After touching `.gitignore`, run
   `git ls-files --others --ignored --exclude-standard -- src tests configs scripts` (must list nothing).

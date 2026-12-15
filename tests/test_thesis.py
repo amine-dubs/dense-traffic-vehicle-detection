@@ -85,3 +85,26 @@ def test_gates_off_table(tmp_path):
     assert "yolov8n-hybrid (ours) & L9 SS2D & 21.3 & 33.9 & 10.1 & -0.8" in t
     assert "yolov8n-hybrid (ours) & L21 GCBlock & 22.1 & 35.6 & 10.5 & 0.0 \\\\" in t  # no "-0.0"
     assert "yolov8n-hybrid (ours) & all & 20.3 & 32.7 & 9.5 & -1.8" in t
+
+
+def test_sizes_table_joins_accuracy_and_latency_by_model_and_input_size(tmp_path):
+    d = tmp_path / "results" / "visdrone_testdev"
+    (d / "sizes").mkdir(parents=True)
+    (d / "speed").mkdir()
+    acc = [("yolov8n", 640, 0.1821, 0.0693, 0.149), ("yolov8n", 1024, 0.2105, 0.1100, 0.230),
+           ("yolov8n-hybrid-core", 640, 0.1879, 0.0714, 0.148)]  # fmt: skip
+    for m in ("yolov8n", "yolov8n-hybrid-core"):
+        rows = [r for r in acc if r[0] == m]
+        pd.DataFrame(rows, columns=["model", "imgsz", "AP", "AP_small", "AR_small"]).to_csv(d / "sizes" / f"{m}.csv")
+    speed = [("yolov8n", "torch-fp16", "cuda:0", 640, 4.0), ("yolov8n", "torch-fp32", "cuda:0", 640, 8.1),
+             ("yolov8n", "torch-fp32", "cpu/4thr", 640, 102.2), ("yolov8n-hybrid-core", "torch-fp16", "cuda:0", 640, 6.5),
+             ("yolov8n-hybrid", "torch-fp16", "cuda:0", 640, 7.5)]  # fmt: skip
+    cols = ["model", "backend", "device", "imgsz", "latency_ms"]
+    pd.DataFrame(speed, columns=cols).to_csv(d / "speed" / "t4_640.csv", index=False)
+    files = generate(tmp_path / "results", tmp_path / "data", tmp_path / "report")
+    assert "tables/sizes_visdrone_testdev.tex" in files
+    t = (tmp_path / "report" / "tables" / "sizes_visdrone_testdev.tex").read_text()
+    assert "yolov8n & 640 & 18.2 & 6.9 & 0.149 & 4.0 & 102.2 \\\\" in t  # FP16 when the GPU was timed in both
+    assert "yolov8n & 1024 & 21.1 & 11.0 & 0.230 & -- & -- \\\\" in t
+    assert "yolov8n-hybrid-core (ours) & 640 & 18.8 & 7.1 & 0.148 & 6.5 & -- \\\\" in t
+    assert "yolov8n-hybrid (ours)" not in t  # timed but not scored: no row

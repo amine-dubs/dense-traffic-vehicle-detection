@@ -18,6 +18,8 @@ Inputs (all produced by the pipeline):
     results/<ds>/curves/<model>.csv (a run's results.csv) -> tables/training_<ds>.tex
     results/<ds>/gates/<model>.csv  (a run's gates.csv)   -> tables/gates_<ds>.tex
     results/<ds>/gates_off/<model>.csv (dtvd.eval.gates_off) -> tables/gates_off_<ds>.tex
+    results/<ds>/sizes/<model>.csv (dtvd.eval.sizes) + results/<ds>/speed/*.csv (dtvd.eval.profile)
+                                                   -> tables/sizes_<ds>.tex
 Folders named pilot* hold short pilot runs: they get no main table.
 """
 
@@ -276,6 +278,27 @@ def gates_off_table(runs: dict[str, pd.DataFrame], ds: str) -> str:
     )  # fmt: skip
 
 
+def sizes_table(acc: dict[str, pd.DataFrame], speed: pd.DataFrame | None, ds: str) -> str:
+    """AP at several input sizes (dtvd.eval.sizes) with batch-1 latency at the same sizes (dtvd.eval.profile)."""
+    df = pd.concat(acc.values(), ignore_index=True)
+    for col, device in (("t4_ms", "cuda"), ("cpu4_ms", "cpu/4thr")):
+        lat = {}
+        if speed is not None and not speed.empty:
+            s = speed[speed["device"].astype(str).str.startswith(device)]
+            s = s.sort_values("backend", key=lambda b: b.ne("torch-fp16"), kind="stable")  # FP16 first on the GPU
+            lat = s.drop_duplicates(["model", "imgsz"]).set_index(["model", "imgsz"])["latency_ms"].to_dict()
+        df[col] = [lat.get((m, int(i)), float("nan")) for m, i in zip(df["model"], df["imgsz"])]
+    df = df.sort_values(["model", "imgsz"])
+    cols = [("model", "Model", "str", None), ("imgsz", "Input (px)", "str", None), ("AP", "AP", "pct", None),
+            ("AP_small", "AP$_S$", "pct", None), ("AR_small", "AR$_S$", "f3", None),
+            ("t4_ms", "T4 (ms)", "f1", None), ("cpu4_ms", "CPU-4 (ms)", "f1", None)]  # fmt: skip
+    return latex_table(
+        df, cols, f"AP on {tex_escape(ds)} and latency at batch 1 for several input sizes.", f"tab:sizes_{ds}",
+        "Models trained at 640 px. Latency: T4 GPU in FP16, 4 CPU threads in FP32. yolov8n-hybrid-core is the trained "
+        "yolov8n-hybrid with its P4 and P5 GCBlocks switched off.",
+    )  # fmt: skip
+
+
 def _model_name(s) -> str:
     p = Path(str(s))
     if p.suffix in {".pt", ".onnx"} and p.parent.name == "weights":
@@ -383,6 +406,9 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
         ):
             if runs := {p.stem: pd.read_csv(p) for p in sorted((d / sub).glob("*.csv"))}:
                 w(f"{name}_{ds}.tex", table(runs, ds))
+        if acc := {p.stem: pd.read_csv(p) for p in sorted((d / "sizes").glob("*.csv"))}:
+            speed = [pd.read_csv(p) for p in sorted((d / "speed").glob("*.csv"))]
+            w(f"sizes_{ds}.tex", sizes_table(acc, pd.concat(speed, ignore_index=True) if speed else None, ds))
         if (d / "robustness_summary.csv").exists():
             w(f"robustness_{ds}.tex", robustness_table(pd.read_csv(d / "robustness_summary.csv"), ds))
         if (d / "robustness.csv").exists() and robustness_figure(

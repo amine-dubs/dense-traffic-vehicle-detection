@@ -2,7 +2,7 @@ import json
 
 import pandas as pd
 
-from dtvd.thesis import generate, latex_table, tex_escape
+from dtvd.thesis import generate, latex_table, sizes_figure, sizes_frame, tex_escape
 
 
 def test_escape_and_bold_ties():
@@ -97,7 +97,8 @@ def test_sizes_table_joins_accuracy_and_latency_by_model_and_input_size(tmp_path
         rows = [r for r in acc if r[0] == m]
         pd.DataFrame(rows, columns=["model", "imgsz", "AP", "AP_small", "AR_small"]).to_csv(d / "sizes" / f"{m}.csv")
     speed = [("yolov8n", "torch-fp16", "cuda:0", 640, 4.0), ("yolov8n", "torch-fp32", "cuda:0", 640, 8.1),
-             ("yolov8n", "torch-fp32", "cpu/4thr", 640, 102.2), ("yolov8n-hybrid-core", "torch-fp16", "cuda:0", 640, 6.5),
+             ("yolov8n", "torch-fp32", "cpu/4thr", 640, 102.2),
+             ("yolov8n-hybrid-core", "torch-fp16", "cuda:0", 640, 6.5),
              ("yolov8n-hybrid", "torch-fp16", "cuda:0", 640, 7.5)]  # fmt: skip
     cols = ["model", "backend", "device", "imgsz", "latency_ms"]
     pd.DataFrame(speed, columns=cols).to_csv(d / "speed" / "t4_640.csv", index=False)
@@ -108,3 +109,17 @@ def test_sizes_table_joins_accuracy_and_latency_by_model_and_input_size(tmp_path
     assert "yolov8n & 1024 & 21.1 & 11.0 & 0.230 & -- & -- \\\\" in t
     assert "yolov8n-hybrid-core (ours) & 640 & 18.8 & 7.1 & 0.148 & 6.5 & -- \\\\" in t
     assert "yolov8n-hybrid (ours)" not in t  # timed but not scored: no row
+    assert "figures/sizes_visdrone_testdev.pdf" in files
+
+
+def test_sizes_figure_draws_at_most_three_models_full_curves_first(tmp_path):
+    runs = [("yolov8n-p2-hybrid", [640, 1024]), ("yolov8n", [512, 640, 1024]), ("yolov8n-p2", [640, 1024]),
+            ("yolov8n-hybrid-core", [512, 640, 1024])]  # fmt: skip
+    acc = {m: pd.DataFrame({"model": m, "imgsz": s, "AP": [0.15 + 0.01 * i for i in range(len(s))]}) for m, s in runs}
+    rows = [(m, "torch-fp32", "cpu/4thr", s, 100.0 + s / 10) for m, sizes in runs for s in sizes]
+    speed = pd.DataFrame(rows, columns=["model", "backend", "device", "imgsz", "latency_ms"])
+    # four colours fail the all-pairs check, so the P2 hybrid (two sizes, sorts after yolov8n-p2) stays table-only
+    assert sizes_figure(sizes_frame(acc, speed), tmp_path / "f.pdf") == ["yolov8n", "yolov8n-hybrid-core", "yolov8n-p2"]
+    assert (tmp_path / "f.pdf").read_bytes()[:4] == b"%PDF"
+    assert sizes_figure(sizes_frame(acc, None), tmp_path / "g.pdf") == []  # no latency, no figure
+    assert not (tmp_path / "g.pdf").exists()

@@ -19,7 +19,7 @@ Inputs (all produced by the pipeline):
     results/<ds>/gates/<model>.csv  (a run's gates.csv)   -> tables/gates_<ds>.tex
     results/<ds>/gates_off/<model>.csv (dtvd.eval.gates_off) -> tables/gates_off_<ds>.tex
     results/<ds>/sizes/<model>.csv (dtvd.eval.sizes) + results/<ds>/speed/*.csv (dtvd.eval.profile)
-                                                   -> tables/sizes_<ds>.tex
+                                                   -> tables/sizes_<ds>.tex, figures/sizes_<ds>.pdf
 Folders named pilot* hold short pilot runs: they get no main table.
 """
 
@@ -278,17 +278,23 @@ def gates_off_table(runs: dict[str, pd.DataFrame], ds: str) -> str:
     )  # fmt: skip
 
 
-def sizes_table(acc: dict[str, pd.DataFrame], speed: pd.DataFrame | None, ds: str) -> str:
-    """AP at several input sizes (dtvd.eval.sizes) with batch-1 latency at the same sizes (dtvd.eval.profile)."""
+SIZE_LATENCY = (("t4_ms", "cuda", "T4 GPU, FP16"), ("cpu4_ms", "cpu/4thr", "4 CPU threads, FP32"))
+
+
+def sizes_frame(acc: dict[str, pd.DataFrame], speed: pd.DataFrame | None) -> pd.DataFrame:
+    """AP at several input sizes (dtvd.eval.sizes) joined with batch-1 latency (dtvd.eval.profile) on model and size."""
     df = pd.concat(acc.values(), ignore_index=True)
-    for col, device in (("t4_ms", "cuda"), ("cpu4_ms", "cpu/4thr")):
+    for col, device, _ in SIZE_LATENCY:
         lat = {}
         if speed is not None and not speed.empty:
             s = speed[speed["device"].astype(str).str.startswith(device)]
             s = s.sort_values("backend", key=lambda b: b.ne("torch-fp16"), kind="stable")  # FP16 first on the GPU
             lat = s.drop_duplicates(["model", "imgsz"]).set_index(["model", "imgsz"])["latency_ms"].to_dict()
         df[col] = [lat.get((m, int(i)), float("nan")) for m, i in zip(df["model"], df["imgsz"])]
-    df = df.sort_values(["model", "imgsz"])
+    return df.sort_values(["model", "imgsz"])
+
+
+def sizes_table(df: pd.DataFrame, ds: str) -> str:
     cols = [("model", "Model", "str", None), ("imgsz", "Input (px)", "str", None), ("AP", "AP", "pct", None),
             ("AP_small", "AP$_S$", "pct", None), ("AR_small", "AR$_S$", "f3", None),
             ("t4_ms", "T4 (ms)", "f1", None), ("cpu4_ms", "CPU-4 (ms)", "f1", None)]  # fmt: skip
@@ -342,6 +348,43 @@ def pareto_figure(df: pd.DataFrame, ds: str, path: Path) -> bool:
     fig.savefig(path)
     plt.close(fig)
     return True
+
+
+def sizes_figure(df: pd.DataFrame, path: Path, max_models: int = 3) -> list[str]:
+    """AP against batch-1 latency, one line per model through its input sizes. Returns the models drawn.
+
+    At most three models: with four, two of the series colours are too close when any two lines can cross. Models
+    with the most timed sizes come first; the rest stay in the table.
+    """
+    panels = [(col, title) for col, _, title in SIZE_LATENCY if df[col].notna().any()]
+    if not panels:
+        return []
+    timed = df[df[[c for c, _ in panels]].notna().any(axis=1)]
+    n = timed.groupby("model")["imgsz"].nunique()
+    models = sorted(sorted(n.index, key=lambda m: (-n[m], m))[:max_models])  # colour slot follows the name
+    from .viz import setup
+
+    plt = setup()
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.2 * len(panels), 3.4), sharey=True, squeeze=False)
+    handles = {}
+    for ax, (col, title) in zip(axes[0], panels):
+        for i, m in enumerate(models):
+            g = df[(df["model"] == m) & df[col].notna()]
+            if g.empty:
+                continue
+            (line,) = ax.plot(g[col], 100 * g["AP"], marker="o", color=SERIES[i], markeredgecolor="white",
+                              markeredgewidth=1.5, label=m + (" (ours)" if _is_ours(m) else ""))  # fmt: skip
+            handles.setdefault(line.get_label(), line)  # no size labels: they collide; the caption gives the order
+        ax.set_title(title)
+        ax.set_xlabel("latency at batch 1 (ms)")
+        ax.margins(x=0.15, y=0.08)
+        ax.set_xlim(left=0)  # from zero, so a flat GPU time looks flat and ratios read true
+    axes[0][0].set_ylabel("AP (%)")
+    fig.tight_layout()
+    fig.legend(handles.values(), handles.keys(), loc="lower center", ncol=len(handles), bbox_to_anchor=(0.5, 1.0))
+    fig.savefig(path)
+    plt.close(fig)
+    return models
 
 
 def robustness_figure(rob: pd.DataFrame, ds: str, path: Path) -> bool:
@@ -408,7 +451,10 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
                 w(f"{name}_{ds}.tex", table(runs, ds))
         if acc := {p.stem: pd.read_csv(p) for p in sorted((d / "sizes").glob("*.csv"))}:
             speed = [pd.read_csv(p) for p in sorted((d / "speed").glob("*.csv"))]
-            w(f"sizes_{ds}.tex", sizes_table(acc, pd.concat(speed, ignore_index=True) if speed else None, ds))
+            sz = sizes_frame(acc, pd.concat(speed, ignore_index=True) if speed else None)
+            w(f"sizes_{ds}.tex", sizes_table(sz, ds))
+            if sizes_figure(sz, fdir / f"sizes_{ds}.pdf"):
+                written.append(f"figures/sizes_{ds}.pdf")
         if (d / "robustness_summary.csv").exists():
             w(f"robustness_{ds}.tex", robustness_table(pd.read_csv(d / "robustness_summary.csv"), ds))
         if (d / "robustness.csv").exists() and robustness_figure(

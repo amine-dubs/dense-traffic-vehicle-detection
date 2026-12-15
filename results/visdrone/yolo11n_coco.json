@@ -1,0 +1,42 @@
+{
+  "AP": 0.2182,
+  "AP50": 0.3482,
+  "AP75": 0.2279,
+  "AP_small": 0.1046,
+  "AP_medium": 0.3017,
+  "AP_large": 0.4738,
+  "AR@500": 0.3187,
+  "AR_small": 0.1782,
+  "per_class_AP": {
+    "car": 0.5037810607204547,
+    "van": 0.20575260657789973,
+    "truck": 0.18678454728946411,
+    "bus": 0.3172433137376534,
+    "motor": 0.15600206274616815,
+    "tricycle": 0.09939675739154423,
+    "awning-tricycle": 0.06211660242535314
+  },
+  "occlusion": {
+    "heavy": {
+      "AP": 0.0109,
+      "AP50": 0.0304,
+      "n_boxes": 2128
+    },
+    "none": {
+      "AP": 0.2606,
+      "AP50": 0.3666,
+      "n_boxes": 10127
+    },
+    "partial": {
+      "AP": 0.1326,
+      "AP50": 0.2459,
+      "n_boxes": 11248
+    }
+  },
+  "model": "runs/visdrone/yolo11n/weights/best.pt",
+  "data": "data/processed/visdrone/data.yaml",
+  "split": "val",
+  "imgsz": 640,
+  "images": 548,
+  "gt_boxes": 23503
+}

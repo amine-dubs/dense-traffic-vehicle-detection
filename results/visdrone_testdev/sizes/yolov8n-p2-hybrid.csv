@@ -1,0 +1,3 @@
+model,imgsz,AP,AP50,AP75,AP_small,AP_medium,AP_large,AR_small,weights,off
+yolov8n-p2-hybrid,1024,0.2251,0.3698,0.2435,0.1272,0.2893,0.3219,0.2632,runs/visdrone/yolov8n-p2-hybrid/weights/best.pt,
+yolov8n-p2-hybrid,640,0.1873,0.3153,0.196,0.0812,0.2509,0.3542,0.1844,runs/visdrone/yolov8n-p2-hybrid/weights/best.pt,

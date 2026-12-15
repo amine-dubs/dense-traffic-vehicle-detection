@@ -1,0 +1,4 @@
+model,backend,device,imgsz,params_M,inserted_params_M,GFLOPs,inserted_GFLOPs,weights_MB,latency_ms,latency_p50_ms,latency_p90_ms,FPS,peak_mem_MB,mem_kind,latency_spread_ms,repeats
+yolov8n,torch-fp16,cuda:0,768,3.134,0.0,12.45,0.0,5.98,7.62,7.5,7.85,131.2,23.8,cuda_max_allocated,0.23,3
+yolov8n-hybrid,torch-fp16,cuda:0,768,3.434,0.3,12.96,0.509,6.55,14.4,14.35,15.12,69.4,39.1,cuda_max_allocated,0.45,3
+yolov8n-hybrid-core,torch-fp16,cuda:0,768,3.392,0.257,12.96,0.507,6.47,13.16,13.01,13.56,76.0,39.0,cuda_max_allocated,1.53,3

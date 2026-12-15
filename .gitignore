@@ -16,4 +16,4 @@ __pycache__/
 build/
 dist/
 .venv/
-/results/
+/results/smoke/

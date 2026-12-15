@@ -1,0 +1,5 @@
+model,backend,device,imgsz,params_M,inserted_params_M,GFLOPs,inserted_GFLOPs,weights_MB,latency_ms,latency_p50_ms,latency_p90_ms,FPS,peak_mem_MB,mem_kind,latency_spread_ms,repeats
+runs/visdrone/yolov8n/weights/best.pt,torch-fp32,cuda:0,640,3.134,0.0,8.65,0.0,11.96,8.09,7.25,9.81,123.6,32.5,cuda_max_allocated,0.16,3
+runs/visdrone/yolov8n-hybrid/weights/best.pt,torch-fp32,cuda:0,640,3.434,0.3,8.99,0.349,13.1,11.99,11.53,12.71,83.4,44.8,cuda_max_allocated,0.5,3
+runs/visdrone/yolo11n/weights/best.pt,torch-fp32,cuda:0,640,2.599,0.0,6.44,0.0,9.91,8.17,7.46,10.32,122.4,42.9,cuda_max_allocated,0.26,3
+runs/visdrone/yolov8n-hybrid-groups-lr3/weights/best.pt,torch-fp32,cuda:0,640,3.434,0.3,8.99,0.349,13.1,12.05,11.55,14.74,83.0,44.8,cuda_max_allocated,1.08,3

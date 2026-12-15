@@ -1,0 +1,54 @@
+{
+  "dataset": "UA-DETRAC",
+  "classes": [
+    "car",
+    "bus",
+    "van",
+    "others"
+  ],
+  "splits": {
+    "test": {
+      "images": 5625,
+      "boxes": 68401,
+      "boxes_per_image": 12.16,
+      "per_class": {
+        "car": 55557,
+        "van": 3891,
+        "bus": 7252,
+        "others": 1701
+      },
+      "per_scale": {
+        "large": 17608,
+        "medium": 45989,
+        "small": 4804
+      }
+    },
+    "train": {
+      "images": 8232,
+      "boxes": 62086,
+      "boxes_per_image": 7.54,
+      "per_class": {
+        "car": 52332,
+        "van": 5959,
+        "others": 385,
+        "bus": 3410
+      },
+      "per_scale": {
+        "large": 14874,
+        "medium": 38828,
+        "small": 8384
+      }
+    }
+  },
+  "dropped_annotations": {},
+  "condition_subsets": {
+    "test_weather_sunny": 1199,
+    "test_weather_cloudy": 1283,
+    "test_weather_night": 1851,
+    "test_weather_rainy": 1292,
+    "train_weather_sunny": 1379,
+    "train_weather_night": 2291,
+    "train_weather_cloudy": 3201,
+    "train_weather_rainy": 1361
+  }
+}

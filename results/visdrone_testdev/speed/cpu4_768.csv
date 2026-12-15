@@ -1,0 +1,4 @@
+model,backend,device,imgsz,params_M,inserted_params_M,GFLOPs,inserted_GFLOPs,weights_MB,latency_ms,latency_p50_ms,latency_p90_ms,FPS,peak_mem_MB,mem_kind,latency_spread_ms,repeats
+yolov8n,torch-fp32,cpu/4thr,768,3.134,0.0,12.45,0.0,11.96,165.37,161.85,167.92,6.0,247.5,cpu_rss_increase,3.83,3
+yolov8n-hybrid,torch-fp32,cpu/4thr,768,3.434,0.3,12.96,0.509,13.1,191.97,189.33,200.55,5.2,260.5,cpu_rss_increase,6.19,3
+yolov8n-hybrid-core,torch-fp32,cpu/4thr,768,3.392,0.257,12.96,0.507,12.94,192.24,189.99,195.72,5.2,264.5,cpu_rss_increase,8.56,3

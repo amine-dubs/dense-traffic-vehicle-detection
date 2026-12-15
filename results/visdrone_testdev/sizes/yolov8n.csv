@@ -1,0 +1,10 @@
+model,imgsz,AP,AP50,AP75,AP_small,AP_medium,AP_large,AR_small,weights,off
+yolov8n,640,0.182,0.3053,0.1915,0.0692,0.2476,0.3838,0.1479,runs/visdrone/yolov8n/weights/best.pt,
+yolov8n,1024,0.2269,0.3709,0.2408,0.1178,0.295,0.3886,0.2416,runs/visdrone/yolov8n/weights/best.pt,
+yolov8n,768,0.2052,0.3389,0.2182,0.0888,0.2742,0.4023,0.1852,runs/visdrone/yolov8n/weights/best.pt,
+yolov8n,512,0.1505,0.2575,0.1568,0.045,0.2068,0.3686,0.1011,runs/visdrone/yolov8n/weights/best.pt,
+yolov8n,896,0.2189,0.3582,0.233,0.1052,0.2886,0.3932,0.2143,runs/visdrone/yolov8n/weights/best.pt,
+yolov8n,672,0.189,0.3154,0.2003,0.076,0.2543,0.3915,0.1577,runs/visdrone/yolov8n/weights/best.pt,
+yolov8n,704,0.1949,0.324,0.208,0.0783,0.2632,0.3947,0.1692,runs/visdrone/yolov8n/weights/best.pt,
+yolov8n,1152,0.2334,0.3796,0.2504,0.1266,0.3016,0.3531,0.2585,runs/visdrone/yolov8n/weights/best.pt,
+yolov8n,1280,0.2344,0.3817,0.25,0.1351,0.3001,0.3321,0.2736,runs/visdrone/yolov8n/weights/best.pt,

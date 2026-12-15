@@ -1,0 +1,2 @@
+model,backend,device,imgsz,params_M,inserted_params_M,GFLOPs,inserted_GFLOPs,weights_MB,latency_ms,latency_p50_ms,latency_p90_ms,FPS,peak_mem_MB,mem_kind,latency_spread_ms,repeats
+yolov8n,torch-fp32,cpu/4thr,672,3.134,0.0,9.53,0.0,11.96,129.96,128.48,135.71,7.7,233.3,cpu_rss_increase,14.06,3

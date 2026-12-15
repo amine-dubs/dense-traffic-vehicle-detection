@@ -1,0 +1,42 @@
+{
+  "AP": 0.2294,
+  "AP50": 0.3705,
+  "AP75": 0.2465,
+  "AP_small": 0.13,
+  "AP_medium": 0.3037,
+  "AP_large": 0.4943,
+  "AR@500": 0.3539,
+  "AR_small": 0.2319,
+  "per_class_AP": {
+    "car": 0.5349621737407454,
+    "van": 0.22865763228563415,
+    "truck": 0.18206520466711573,
+    "bus": 0.3144487979724289,
+    "motor": 0.18572385716297857,
+    "tricycle": 0.1164803080178915,
+    "awning-tricycle": 0.05204083519704873
+  },
+  "occlusion": {
+    "heavy": {
+      "AP": 0.0155,
+      "AP50": 0.0411,
+      "n_boxes": 2128
+    },
+    "none": {
+      "AP": 0.2559,
+      "AP50": 0.3708,
+      "n_boxes": 10127
+    },
+    "partial": {
+      "AP": 0.1509,
+      "AP50": 0.2724,
+      "n_boxes": 11248
+    }
+  },
+  "model": "runs/visdrone/yolov8n-p2/weights/best.pt",
+  "data": "/kaggle/temp/data/processed/visdrone/data.yaml",
+  "split": "val",
+  "imgsz": 640,
+  "images": 548,
+  "gt_boxes": 23503
+}

@@ -1,0 +1,2 @@
+model,backend,device,imgsz,params_M,inserted_params_M,GFLOPs,inserted_GFLOPs,weights_MB,latency_ms,latency_p50_ms,latency_p90_ms,FPS,peak_mem_MB,mem_kind,latency_spread_ms,repeats
+yolov8n,torch-fp16,cuda:0,672,3.134,0.0,9.53,0.0,5.98,8.44,8.38,8.8,118.5,19.0,cuda_max_allocated,0.5,3

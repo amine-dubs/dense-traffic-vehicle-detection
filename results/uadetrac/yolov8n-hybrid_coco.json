@@ -1,0 +1,39 @@
+{
+  "AP": 0.4501,
+  "AP50": 0.6373,
+  "AP75": 0.5178,
+  "AP_small": 0.0808,
+  "AP_medium": 0.3061,
+  "AP_large": 0.602,
+  "AR@500": 0.5316,
+  "AR_small": 0.1184,
+  "per_class_AP": {
+    "car": 0.5653142527905359,
+    "bus": 0.5315493649906345,
+    "van": 0.3463427369592658,
+    "others": 0.35735228556004156
+  },
+  "occlusion": {
+    "heavy": {
+      "AP": 0.1461,
+      "AP50": 0.2703,
+      "n_boxes": 4470
+    },
+    "none": {
+      "AP": 0.4109,
+      "AP50": 0.5926,
+      "n_boxes": 45686
+    },
+    "partial": {
+      "AP": 0.4295,
+      "AP50": 0.6299,
+      "n_boxes": 18245
+    }
+  },
+  "model": "runs/uadetrac/yolov8n-hybrid/weights/best.pt",
+  "data": "/kaggle/temp/data/processed/uadetrac/data.yaml",
+  "split": "val",
+  "imgsz": 640,
+  "images": 5625,
+  "gt_boxes": 68401
+}

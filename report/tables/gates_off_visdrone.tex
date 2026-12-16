@@ -1,7 +1,8 @@
 \begin{table}[htbp]
 \centering\small
-\caption{Accuracy of the trained hybrid on visdrone (val) with inserted blocks switched off ($\gamma = 0$).}
+\caption{Accuracy of the trained hybrid on VisDrone val with inserted blocks switched off ($\gamma = 0$).}
 \label{tab:gates_off_visdrone}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lrrrrr}
 \toprule
 Model & Switched off & AP & AP$_{50}$ & AP$_S$ & $\Delta$AP (points) \\
@@ -14,6 +15,6 @@ yolov8n-hybrid (ours) & L18 GCBlock & 22.1 & 35.6 & 10.5 & 0.0 \\
 yolov8n-hybrid (ours) & L21 GCBlock & 22.1 & 35.6 & 10.5 & 0.0 \\
 yolov8n-hybrid (ours) & all & 20.3 & 32.7 & 9.5 & -1.8 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \par\smallskip\footnotesize none: all blocks on (the trained model); all: every block off. L$k$: layer index.
 \end{table}

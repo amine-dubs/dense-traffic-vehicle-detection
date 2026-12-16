@@ -1,7 +1,8 @@
 \begin{table}[htbp]
 \centering\small
-\caption{Validation mAP (\%) during training on visdrone.}
+\caption{Validation mAP (\%) during training on VisDrone.}
 \label{tab:training_visdrone}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lrrrrr}
 \toprule
 Model & Epochs & mAP$_{50:95}$ last & mAP$_{50}$ last & mAP$_{50:95}$ best & Best epoch \\
@@ -14,6 +15,6 @@ yolov8n-p2-hybrid (ours) & 98 & \textbf{24.8} & 40.0 & 25.1 & 68 \\
 yolov8n-p2 & 100 & 24.3 & 39.8 & 24.9 & 79 \\
 yolov8n & 100 & 23.5 & 38.9 & 23.8 & 76 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \par\smallskip\footnotesize Ultralytics validation metrics on the validation split, as logged after each epoch (not the COCO evaluation).
 \end{table}

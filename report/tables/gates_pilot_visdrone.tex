@@ -1,7 +1,8 @@
 \begin{table}[htbp]
 \centering\small
-\caption{Mean $|\gamma|$ of each inserted block after the last epoch on pilot\_visdrone.}
+\caption{Mean $|\gamma|$ of each inserted block after the last epoch on VisDrone, 10-epoch pilot.}
 \label{tab:gates_pilot_visdrone}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lrrrrrr}
 \toprule
 Model & Epoch & L9 SS2D & L15 SS2D & L15 GCBlock & L18 GCBlock & L21 GCBlock \\
@@ -10,6 +11,6 @@ yolov8n-hybrid-groups-lr10 (ours) & 10 & 0.045 & 0.086 & 0.073 & 0.014 & 0.001 \
 yolov8n-hybrid-groups (ours) & 10 & 0.004 & 0.004 & 0.017 & 0.002 & 0.000 \\
 yolov8n-hybrid (ours) & 10 & 0.013 & 0.017 & 0.030 & 0.011 & 0.004 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \par\smallskip\footnotesize L$k$: layer index the block is attached to (9: backbone end, 15/18/21: P3/P4/P5).
 \end{table}

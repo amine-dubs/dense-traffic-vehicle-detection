@@ -1,7 +1,8 @@
 \begin{table}[htbp]
 \centering\small
-\caption{AP on visdrone\_testdev and latency at batch 1 for several input sizes.}
+\caption{AP on VisDrone test-dev and latency at batch 1 for several input sizes.}
 \label{tab:sizes_visdrone_testdev}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lrrrrrr}
 \toprule
 Model & Input (px) & AP & AP$_S$ & AR$_S$ & T4 (ms) & CPU-4 (ms) \\
@@ -27,6 +28,6 @@ yolov8n-p2 & 1024 & 22.4 & 12.8 & 0.266 & 10.3 & 399.2 \\
 yolov8n-p2-hybrid (ours) & 640 & 18.7 & 8.1 & 0.184 & 17.1 & 202.9 \\
 yolov8n-p2-hybrid (ours) & 1024 & 22.5 & 12.7 & 0.263 & 17.2 & 475.9 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \par\smallskip\footnotesize Models trained at 640 px. Latency: T4 GPU in FP16, 4 CPU threads in FP32. yolov8n-hybrid-core is the trained yolov8n-hybrid with its P4 and P5 GCBlocks switched off.
 \end{table}

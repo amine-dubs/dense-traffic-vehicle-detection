@@ -1,7 +1,8 @@
 \begin{table}[htbp]
 \centering\small
-\caption{AP (\%) by occlusion level and object scale on visdrone.}
+\caption{AP (\%) by occlusion level and object scale on VisDrone val.}
 \label{tab:occ_visdrone}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lrrrrrr}
 \toprule
 Model & None & Partial & Heavy & AP$_S$ & AP$_M$ & AP$_L$ \\
@@ -15,5 +16,5 @@ yolov8n-p2-hybrid (ours) & 26.2 & 14.9 & \textbf{1.8} & 12.4 & 30.7 & 50.2 \\
 yolov8n-p2 & 25.6 & \textbf{15.1} & 1.6 & \textbf{13.0} & 30.4 & 49.4 \\
 yolov8n & 25.9 & 13.8 & 1.1 & 10.9 & 30.2 & 49.8 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}

@@ -1,7 +1,6 @@
 % =====================================================================================================
-% References. RULE: before submission, check EVERY entry against the paper itself (authors, title, venue,
-% year, pages) and cite only papers you have read. Entries marked "% VERIFY" need special attention
-% (long author lists or preprint/venue status).
+% References. RULE: cite only papers you have read. Authors, titles and venues were checked on 16 December 2026
+% against the arXiv, proceedings or journal page of each paper. Check an entry the same way before adding it.
 % =====================================================================================================
 
 % ---------------------------------------------------------------- detectors
@@ -56,6 +55,41 @@
   year      = {2017}
 }
 
+@inproceedings{ren2015faster,
+  author    = {Ren, Shaoqing and He, Kaiming and Girshick, Ross and Sun, Jian},
+  title     = {Faster {R-CNN}: Towards Real-Time Object Detection with Region Proposal Networks},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2015}
+}
+
+@inproceedings{liu2016ssd,
+  author    = {Liu, Wei and Anguelov, Dragomir and Erhan, Dumitru and Szegedy, Christian and Reed, Scott and Fu, Cheng-Yang and Berg, Alexander C.},
+  title     = {{SSD}: Single Shot {MultiBox} Detector},
+  booktitle = {European Conference on Computer Vision (ECCV)},
+  year      = {2016}
+}
+
+@inproceedings{tian2019fcos,
+  author    = {Tian, Zhi and Shen, Chunhua and Chen, Hao and He, Tong},
+  title     = {{FCOS}: Fully Convolutional One-Stage Object Detection},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2019}
+}
+
+@inproceedings{li2020gfl,
+  author    = {Li, Xiang and Wang, Wenhai and Wu, Lijun and Chen, Shuo and Hu, Xiaolin and Li, Jun and Tang, Jinhui and Yang, Jian},
+  title     = {Generalized Focal Loss: Learning Qualified and Distributed Bounding Boxes for Dense Object Detection},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2020}
+}
+
+@inproceedings{carion2020detr,
+  author    = {Carion, Nicolas and Massa, Francisco and Synnaeve, Gabriel and Usunier, Nicolas and Kirillov, Alexander and Zagoruyko, Sergey},
+  title     = {End-to-End Object Detection with Transformers},
+  booktitle = {European Conference on Computer Vision (ECCV)},
+  year      = {2020}
+}
+
 % ---------------------------------------------------------------- state space models
 @inproceedings{gu2022s4,
   author    = {Gu, Albert and Goel, Karan and R{\'e}, Christopher},
@@ -78,7 +112,6 @@
   year      = {2024}
 }
 
-% VERIFY author list
 @inproceedings{zhu2024vim,
   author    = {Zhu, Lianghui and Liao, Bencheng and Zhang, Qian and Wang, Xinlong and Liu, Wenyu and Wang, Xinggang},
   title     = {Vision Mamba: Efficient Visual Representation Learning with Bidirectional State Space Model},
@@ -86,7 +119,6 @@
   year      = {2024}
 }
 
-% VERIFY author list
 @inproceedings{liu2024vmamba,
   author    = {Liu, Yue and Tian, Yunjie and Zhao, Yuzhong and Yu, Hongtian and Xie, Lingxi and Wang, Yaowei and Ye, Qixiang and Jiao, Jianbin and Liu, Yunfan},
   title     = {{VMamba}: Visual State Space Model},
@@ -94,15 +126,23 @@
   year      = {2024}
 }
 
-% VERIFY authors, arXiv number and whether a peer-reviewed version exists
-@article{wang2024mambayolo,
-  author  = {Wang, Zeyu and Li, Chen and Xu, Huiying and Zhu, Xinzhong},
-  title   = {Mamba {YOLO}: {SSMs}-Based {YOLO} For Object Detection},
-  journal = {arXiv preprint arXiv:2406.05835},
-  year    = {2024}
+@inproceedings{wang2024mambayolo,
+  author    = {Wang, Zeyu and Li, Chen and Xu, Huiying and Zhu, Xinzhong and Li, Hongbo},
+  title     = {Mamba {YOLO}: A Simple Baseline for Object Detection with State Space Model},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  volume    = {39},
+  pages     = {8205--8213},
+  year      = {2025}
 }
 
 % ---------------------------------------------------------------- attention and context modules
+@inproceedings{wang2018nonlocal,
+  author    = {Wang, Xiaolong and Girshick, Ross and Gupta, Abhinav and He, Kaiming},
+  title     = {Non-local Neural Networks},
+  booktitle = {Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2018}
+}
+
 @inproceedings{katharopoulos2020linear,
   author    = {Katharopoulos, Angelos and Vyas, Apoorv and Pappas, Nikolaos and Fleuret, Fran{\c{c}}ois},
   title     = {Transformers are {RNNs}: Fast Autoregressive Transformers with Linear Attention},
@@ -168,10 +208,72 @@
 }
 
 @inproceedings{bachlechner2021rezero,
-  author    = {Bachlechner, Thomas and Majumder, Bodhisattwa Prasad and Mao, Henry and Cottrell, Garrison and McAuley, Julian},
+  author    = {Bachlechner, Thomas and Majumder, Bodhisattwa Prasad and Mao, Henry and Cottrell, Gary and McAuley, Julian},
   title     = {{ReZero} is All You Need: Fast Convergence at Large Depth},
-  booktitle = {Conference on Uncertainty in Artificial Intelligence (UAI)},
+  booktitle = {Conference on Uncertainty in Artificial Intelligence (UAI), PMLR 161},
+  pages     = {1352--1361},
   year      = {2021}
+}
+
+@misc{jordan2024muon,
+  author       = {Jordan, Keller and Jin, Yuchen and Boza, Vlado and You, Jiacheng and Cesista, Franz and Newhouse, Laker and Bernstein, Jeremy},
+  title        = {{Muon}: An optimizer for hidden layers in neural networks},
+  year         = {2024},
+  howpublished = {\url{https://kellerjordan.github.io/posts/muon/}}
+}
+
+% ---------------------------------------------------------------- small objects and vehicles
+@inproceedings{zhu2021tph,
+  author    = {Zhu, Xingkui and Lyu, Shuchang and Wang, Xu and Zhao, Qi},
+  title     = {{TPH-YOLOv5}: Improved {YOLOv5} Based on Transformer Prediction Head for Object Detection on Drone-captured Scenarios},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision Workshops (ICCVW)},
+  year      = {2021}
+}
+
+@inproceedings{akyon2022sahi,
+  author    = {Akyon, Fatih Cagatay and Altinuc, Sinan Onur and Temizel, Alptekin},
+  title     = {Slicing Aided Hyper Inference and Fine-tuning for Small Object Detection},
+  booktitle = {IEEE International Conference on Image Processing (ICIP)},
+  year      = {2022}
+}
+
+@article{koyun2022focus,
+  author  = {Koyun, Onur Can and Keser, Reyhan Kevser and Akkaya, {\.I}brahim Batuhan and T{\"o}reyin, Beh{\c{c}}et U{\u{g}}ur},
+  title   = {{Focus-and-Detect}: A Small Object Detection Framework for Aerial Images},
+  journal = {Signal Processing: Image Communication},
+  volume  = {104},
+  pages   = {116675},
+  year    = {2022}
+}
+
+@article{wu2024hrmamba,
+  author  = {Wu, Shixiao and Lu, Xingyuan and Guo, Chengcheng and Guo, Hong},
+  title   = {Accurate {UAV} Small Object Detection Based on {HRFPN} and {EfficentVMamba}},
+  journal = {Sensors},
+  volume  = {24},
+  number  = {15},
+  pages   = {4966},
+  year    = {2024}
+}
+
+@article{song2024mambavit,
+  author  = {Song, Ze and Wang, Yuhai and Xu, Shuobo and Wang, Peng and Liu, Lele},
+  title   = {Lightweight Vehicle Detection Based on {Mamba\_ViT}},
+  journal = {Sensors},
+  volume  = {24},
+  number  = {22},
+  pages   = {7138},
+  year    = {2024}
+}
+
+@article{tao2026lightweight,
+  author  = {Tao, Zhengqi},
+  title   = {Lightweight Vehicle Detection in Dense Traffic Scenarios Based on {YOLOv8n} with {ContextECA2.0} and Adaptive Window Attention},
+  journal = {Informatica},
+  volume  = {50},
+  number  = {12},
+  pages   = {427--444},
+  year    = {2026}
 }
 
 % ---------------------------------------------------------------- datasets, robustness, tracking
@@ -182,18 +284,22 @@
   year      = {2014}
 }
 
-% VERIFY volume / year of the journal version
 @article{zhu2021visdrone,
   author  = {Zhu, Pengfei and Wen, Longyin and Du, Dawei and Bian, Xiao and Fan, Heng and Hu, Qinghua and Ling, Haibin},
   title   = {Detection and Tracking Meet Drones Challenge},
   journal = {IEEE Transactions on Pattern Analysis and Machine Intelligence},
-  year    = {2021}
+  volume  = {44},
+  number  = {11},
+  pages   = {7380--7399},
+  year    = {2022}
 }
 
 @article{wen2020detrac,
   author  = {Wen, Longyin and Du, Dawei and Cai, Zhaowei and Lei, Zhen and Chang, Ming-Ching and Qi, Honggang and Lim, Jongwoo and Yang, Ming-Hsuan and Lyu, Siwei},
   title   = {{UA-DETRAC}: A New Benchmark and Protocol for Multi-Object Detection and Tracking},
   journal = {Computer Vision and Image Understanding},
+  volume  = {193},
+  pages   = {102907},
   year    = {2020}
 }
 
@@ -204,7 +310,6 @@
   year      = {2020}
 }
 
-% VERIFY author list
 @inproceedings{tang2019cityflow,
   author    = {Tang, Zheng and Naphade, Milind and Liu, Ming-Yu and Yang, Xiaodong and Birchfield, Stan and Wang, Shuo and Kumar, Ratnesh and Anastasiu, David and Hwang, Jenq-Neng},
   title     = {{CityFlow}: A City-Scale Benchmark for Multi-Target Multi-Camera Vehicle Tracking and Re-Identification},
@@ -226,7 +331,6 @@
   year    = {2019}
 }
 
-% VERIFY author list
 @inproceedings{zhang2022bytetrack,
   author    = {Zhang, Yifu and Sun, Peize and Jiang, Yi and Yu, Dongdong and Weng, Fucheng and Yuan, Zehuan and Luo, Ping and Liu, Wenyu and Wang, Xinggang},
   title     = {{ByteTrack}: Multi-Object Tracking by Associating Every Detection Box},

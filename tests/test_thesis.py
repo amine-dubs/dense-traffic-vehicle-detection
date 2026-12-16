@@ -2,7 +2,7 @@ import json
 
 import pandas as pd
 
-from dtvd.thesis import generate, latex_table, sizes_figure, sizes_frame, tex_escape
+from dtvd.thesis import gates_table, generate, latex_table, main_table, sizes_figure, sizes_frame, tex_escape
 
 
 def test_escape_and_bold_ties():
@@ -198,3 +198,23 @@ def test_quantization_table_lists_every_model_format_and_size(tmp_path):
     assert "yolov8n-hybrid (ours) & ONNX INT8, blocks FP32 & 640 & 4.5 & 18.4" in t
     assert "yolov8n-hybrid (ours) & ONNX INT8 & 768 & 3.8 & \\textbf{20.0}" in t
     assert "4 CPU threads" in t
+
+
+def test_tables_fit_the_page_and_have_no_empty_column():
+    df = pd.DataFrame({"model": ["yolov8n", "yolov8n-hybrid"], "AP": [0.2, 0.3], "params_M": [None, None]})
+    cols = [("model", "Model", "str", None), ("params_M", "Params (M)", "f2", "min"), ("AP", "AP", "pct", "max")]
+    tex = latex_table(df, cols, "c", "tab:x")
+    assert "Params" not in tex and "--" not in tex  # a column without any value says nothing
+    assert r"\begin{tabular}{lr}" in tex
+    # a table wider than the text is scaled down to it, the others keep their size
+    assert r"\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%" in tex
+
+
+def test_captions_name_the_dataset_and_the_split_not_the_folder():
+    df = pd.DataFrame({"model": ["yolov8n"], "AP": [0.2]})
+    assert "on VisDrone val (" in main_table(df, "visdrone")
+    assert "on VisDrone test-dev (" in main_table(df, "visdrone_testdev")
+    gates = {"yolov8n-hybrid": pd.DataFrame({"epoch": [10], "L9.SS2D#0": [0.1]})}
+    assert "VisDrone, 10-epoch pilot." in gates_table(gates, "pilot_visdrone")
+    assert "on VisDrone." in gates_table(gates, "visdrone")  # training has no split
+    assert "on my\\_data (" in main_table(df, "my_data")

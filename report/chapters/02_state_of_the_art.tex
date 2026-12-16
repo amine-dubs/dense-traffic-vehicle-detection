@@ -1,32 +1,178 @@
 \chapter{State of the art}\label{ch:sota}
-\todo{Write from papers you have actually read; every claim needs a citation. Verify each BibTeX entry.}
+
+This chapter presents the work we build on: object detectors, cheap ways to give a convolutional network global context,
+low-cost training and deployment, and vehicle detection in dense traffic. The last section explains where our work
+stands.
 
 \section{Object detection}
 \subsection{Two-stage and one-stage detectors}
-\todo{R-CNN family vs single-stage; anchors vs anchor-free; FPN~\cite{lin2017fpn} and PANet~\cite{liu2018panet} necks.}
+Two-stage detectors first propose regions that may contain an object, then classify each region and refine its box. In
+Faster R-CNN~\cite{ren2015faster} a small network predicts the proposals from the same feature map as the classifier, and
+300 proposals per image are enough. With a VGG-16 backbone the whole detector runs at 5 images per second on a GPU, which
+is too slow for a video stream.
+
+One-stage detectors skip the proposals. YOLO~\cite{redmon2016yolo} predicts all boxes and classes in one pass, at 45
+images per second. Its authors report a weakness that matters for us: it struggles with small objects that appear in
+groups. SSD~\cite{liu2016ssd} predicts from several feature maps of different resolutions, so small and large objects are
+handled by different layers.
+
+Faster R-CNN and SSD start from reference boxes of fixed sizes and shapes, called anchors. FCOS~\cite{tian2019fcos}
+removed them: each position inside an object predicts its distances to the four sides of the box, so there are no anchor
+sizes to choose for a new dataset.
+
+Between the backbone and the outputs, a neck mixes features of different scales. The Feature Pyramid Network
+(FPN)~\cite{lin2017fpn} sends the information of the deep layers back to the high-resolution ones. This raised the AP of
+Faster R-CNN on COCO~\cite{lin2014coco} by 2.3 points. PANet~\cite{liu2018panet} adds a second path, from the
+high-resolution layers to the deep ones, so that precise positions reach them through fewer layers.
+
 \subsection{The YOLO family}
-\todo{From YOLO~\cite{redmon2016yolo} to YOLOv8/YOLO11~\cite{yolov8,yolo11}: backbone, neck, decoupled anchor-free
-head, DFL; accuracy/speed on COCO~\cite{lin2014coco}.}
+We work with YOLOv8~\cite{yolov8} and YOLO11~\cite{yolo11}. They have no scientific paper, so we cite the software and
+its documentation. Both have a convolutional backbone, a neck with the two paths above and an anchor-free head with
+separate branches for the class and the box. The head has three outputs, at strides 8, 16 and 32, called P3, P4 and P5.
+Each side of a box is predicted as a distribution over a few distances instead of a single value, an idea that comes from
+the Distribution Focal Loss~\cite{li2020gfl}.
+
+Both models come in five sizes. On COCO at 640 pixels, the documentation gives 37.3 AP and 3.2 million parameters for
+YOLOv8n, 44.9 AP and 11.2 million for YOLOv8s, and 39.5 AP and 2.6 million for YOLO11n. We use the nano size, because the
+detector must run on a cheap computer close to the camera.
+
 \subsection{Transformer detectors}
-\todo{Self-attention~\cite{vaswani2017attention}, DETR-style detectors and RT-DETR~\cite{zhao2024rtdetr}; quadratic cost.}
+In a self-attention layer~\cite{vaswani2017attention} every position is compared with every other one, so each output
+depends on the whole image. The cost grows with the square of the number of positions. DETR~\cite{carion2020detr} uses
+attention to predict the set of objects directly, without anchors and without non-maximum suppression (NMS). It reaches
+42.0 AP on COCO with a ResNet-50 backbone, but it was trained for 500 epochs and is weak on small objects: 20.5 AP,
+against 24.2 for Faster R-CNN with an FPN. RT-DETR~\cite{zhao2024rtdetr} lowers the cost by using attention between
+positions only on the smallest feature map. With a ResNet-50 it has 53.1 AP at 108 images per second on a T4 GPU, against
+52.9 AP and 71 images per second for YOLOv8-L. These are large models: RT-DETR has 42 million parameters, about 13 times
+as many as YOLOv8n.
 
-\section{Modelling global context efficiently}
-\subsection{Channel recalibration and context modules}
-\todo{SE~\cite{hu2018se}, ECA~\cite{wang2020eca}, CBAM~\cite{woo2018cbam}, GCNet~\cite{cao2019gcnet}.}
+\section{Global context at low cost}
+A convolution sees only a small neighbourhood, and two distant positions are linked only after many layers. The non-local
+block~\cite{wang2018nonlocal} links them directly: each output is a weighted sum of the features at all positions. Like
+self-attention, its cost is quadratic in the number of positions. The methods below look for a cheaper way.
+
+\subsection{Channel and context modules}
+Squeeze-and-Excitation (SE)~\cite{hu2018se} averages each channel over the whole image, and two small layers turn these
+averages into one weight per channel. On ImageNet it lowers the top-1 error of ResNet-50 from 24.80 to 23.29\,\%, with
+about 10\,\% more parameters and almost no extra computation. ECA~\cite{wang2020eca} replaces the two layers with a 1-D
+convolution over neighbouring channels. It adds only 80 parameters to a ResNet-50 and does slightly better than SE in the
+same comparison (77.48\,\% top-1 accuracy against 76.71\,\%). CBAM~\cite{woo2018cbam} adds a second step, a map that
+weights the positions of the image.
+
+GCNet~\cite{cao2019gcnet} starts from the non-local block. Its authors looked at the attention maps and found that they
+are almost the same for every position, so one map per image is enough. Their Global Context (GC) block pools the image
+with this single map and adds the result to every position. With GC blocks in the ResNet-50 backbone, Mask R-CNN goes
+from 37.2 to 39.4 box AP on COCO for 0.2 more GFLOPs.
+
 \subsection{Efficient attention}
-\todo{Linear attention~\cite{katharopoulos2020linear}, EfficientViT~\cite{cai2023efficientvit}, spatial-reduction
-attention (PVT)~\cite{wang2021pvt}.}
+Linear attention~\cite{katharopoulos2020linear} replaces the softmax with a product of two feature maps. The sums over
+the keys and values are then computed once and reused for every query, so the cost is linear in the number of positions.
+EfficientViT~\cite{cai2023efficientvit} uses a ReLU as the feature map and adds small convolutions, because this form of
+attention is weak on local detail. PVT~\cite{wang2021pvt} takes another route: it keeps the softmax and first shrinks the
+map of keys and values. With PVT-Small as its backbone, RetinaNet reaches 40.4 AP on COCO, against 36.3 with a ResNet-50
+of similar size.
+
 \subsection{State space models}
-\todo{S4~\cite{gu2022s4}, Mamba~\cite{gu2023mamba}, Mamba-2/SSD~\cite{dao2024mamba2}; vision adaptations
-Vim~\cite{zhu2024vim}, VMamba~\cite{liu2024vmamba}; detection: Mamba-YOLO~\cite{wang2024mambayolo}.}
+A state space model reads a sequence element by element and keeps a hidden state that sums up what it has read.
+S4~\cite{gu2022s4} showed that this can work on very long sequences. It was the first model to solve a test with
+sequences of 16\,384 elements, with 88\,\% accuracy where the earlier ones stayed at chance level.
+Mamba~\cite{gu2023mamba} computes the parameters of the model from the input, so the model can choose what to keep and
+what to forget. This is called a selective state space model, and its cost is linear in the length of the sequence.
+Mamba-2~\cite{dao2024mamba2} shows that the same computation can be written as a form of attention. It can then be done
+with matrix multiplications, and the new layer is 2 to 8 times faster than the one in Mamba.
 
-\section{Efficient training and deployment}
-\todo{PEFT and LoRA~\cite{hu2022lora}; integer quantization~\cite{jacob2018quant}; residual zero-init (ReZero)~\cite{bachlechner2021rezero}.}
+An image has no natural reading order, so these models scan it in several directions. Vision Mamba~\cite{zhu2024vim}
+reads the patches forward and backward. On images of $1248\times1248$ pixels it is 2.8 times faster than the transformer
+DeiT and uses 86.8\,\% less GPU memory. VMamba~\cite{liu2024vmamba} scans along four directions and calls this operation
+SS2D. With its tiny version as the backbone, Mask R-CNN reaches 47.3 box AP on COCO, against 42.7 with the transformer
+Swin-T. Mamba YOLO~\cite{wang2024mambayolo} builds a complete YOLO-style detector from such blocks. Its smallest model has
+44.5 AP on COCO with 5.8 million parameters and 13.2 GFLOPs. This is close to YOLOv8s with half the parameters, but it
+needs 1.5 times the computation of YOLOv8n. It was trained from scratch on eight H800 GPUs. We cannot do that, so we add a
+few blocks to a detector that is already trained.
 
-\section{Vehicle detection in dense traffic and robustness}
-\todo{Benchmarks (VisDrone~\cite{zhu2021visdrone}, UA-DETRAC~\cite{wen2020detrac}, BDD100K~\cite{yu2020bdd},
-CityFlow~\cite{tang2019cityflow}); robustness benchmarks~\cite{hendrycks2019corruptions,michaelis2019robustness};
-tracking for counting~\cite{zhang2022bytetrack}.}
+\section{Low-cost training and deployment}
+\paragraph{Adding layers to a trained network.} ReZero~\cite{bachlechner2021rezero} multiplies each residual branch by one
+learned number that starts at zero. At the start the branch does nothing and the signal passes unchanged, which makes very
+deep networks easier to train. We use the same idea, with one number per channel, so that a new block cannot harm the
+pretrained detector at the start.
 
-\section{Synthesis}
-\todo{Comparison table of related methods (from the papers, with citations) and the gap this work addresses.}
+\paragraph{Training fewer parameters.} LoRA~\cite{hu2022lora} freezes the pretrained weights $W_0$ and learns a small
+correction $BA$, where $B$ and $A$ are thin matrices. $B$ starts at zero, so training starts from the pretrained model.
+After training, $W_0 + BA$ is stored as one matrix, so there is no extra time at inference. LoRA was proposed for language
+models. Chapter~\ref{ch:method} explains how we apply it to convolutions.
+
+\paragraph{Integer arithmetic.} Jacob et al.~\cite{jacob2018quant} store each real value $r$ as an 8-bit integer $q$ with
+$r = S(q - Z)$, where $S$ is a scale and $Z$ an offset. Weights and activations use 8 bits and biases 32 bits, so the
+network runs with integer operations only. The rounding is simulated during training to limit the loss of accuracy:
+ResNet-50 goes from 76.4 to 74.9\,\% on ImageNet. On a phone processor, an SSD detector with a MobileNet backbone goes
+from 370 to 272~ms per image, and from 22.1 to 21.7 mAP on COCO. We quantize after training instead, which only needs a
+few hundred training images to measure the range of the activations.
+
+\section{Vehicle detection in dense traffic}\label{sec:sota_traffic}
+\paragraph{Datasets.} VisDrone~\cite{zhu2021visdrone} contains images taken by drones in 14 Chinese cities. Each box has
+an occlusion level: none, up to half hidden, or more than half. UA-DETRAC~\cite{wen2020detrac} contains 100 videos filmed
+at 24 places, with more than 140\,000 annotated images and 1.21 million boxes, by day, at night and in the rain.
+BDD100K~\cite{yu2020bdd} contains 100\,000 driving videos with the weather and the time of day. Its authors found that the
+gap between day and night is much larger than the gap between city streets and other roads.
+CityFlow~\cite{tang2019cityflow} follows vehicles through 40 cameras at 10 intersections.
+
+\paragraph{Small vehicles.} TPH-YOLOv5~\cite{zhu2021tph} tests several changes to YOLOv5x on the test-dev split of
+VisDrone. An extra output on a high-resolution feature map raises AP from 28.9 to 31.0, transformer blocks raise it to
+32.8, and CBAM to 33.6. SAHI~\cite{akyon2022sahi} does not change the detector. It cuts the image into overlapping tiles,
+enlarges each one, runs the detector on all of them and merges the results. AP$_{50}$ on the same split rises by about 5
+points for three detectors, but the detector has to run several times per image.
+Focus-and-Detect~\cite{koyun2022focus} uses a first detector to choose the regions to enlarge. In these papers the
+largest gains come from giving the detector more pixels per vehicle, and we find the same in
+Chapter~\ref{ch:experiments}.
+
+\paragraph{Bad weather.} Hendrycks and Dietterich~\cite{hendrycks2019corruptions} defined 15 types of image corruption,
+such as noise, blur, snow and fog, each at five levels. Michaelis et al.~\cite{michaelis2019robustness} applied them to
+detection and found that detectors can fall to 30 to 60\,\% of their original performance. Training on images with a
+changed style brings part of it back. We follow their way of measuring for rain, fog and night.
+
+\paragraph{From detection to counting.} A traffic system has to follow each vehicle from image to image, otherwise it
+counts the same vehicle several times. ByteTrack~\cite{zhang2022bytetrack} links the boxes of successive images. It also
+uses the boxes with a low score, because these are often objects that are partly hidden. It needs only the boxes, so it
+adds little time, and we use it in our prototype.
+
+\section{Position of our work}\label{sec:position}
+Table~\ref{tab:related} lists papers that add attention or state space blocks to a YOLO detector for vehicles or drone
+images. Their numbers cannot be compared with each other, because the classes, the splits and the input sizes differ.
+
+\begin{table}[htbp]\centering\small
+\caption{Context blocks added to YOLO detectors for vehicles or drone images. Each row compares the detector without and
+with the blocks, as reported in the paper.}\label{tab:related}
+\setlength{\tabcolsep}{4pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{tabular}{@{}L{2.5cm}L{3.4cm}L{3.1cm}L{2.6cm}L{3.3cm}@{}}
+\toprule
+Paper & Added blocks & Data & Accuracy & Cost \\
+\midrule
+TPH-YOLOv5~\cite{zhu2021tph} & transformer blocks and CBAM in YOLOv5x (with the extra output) & VisDrone test-dev,
+10 classes & 31.0 to 33.6 AP & GFLOPs from 259.0 to 237.3 (transformer blocks) \\
+\addlinespace
+HRMamba-YOLO~\cite{wu2024hrmamba} & state space blocks and a high-resolution neck in YOLOv8m & VisDrone, 1280 pixels &
+34.5 to 38.9 mAP (IoU not stated) & 26.9 to 31.1 ms on an RTX 3090 \\
+\addlinespace
+Song et al.~\cite{song2024mambavit} & state space blocks in the deep layers of a YOLOv8-tiny & UA-DETRAC, own split &
+55.6 to 58.8 AP$_{50}$ & parameters from 3.0 to 1.8 million \\
+\addlinespace
+Tao~\cite{tao2026lightweight} & context and window attention in YOLOv8n, new box loss & VisDrone, 4 vehicle classes, 640
+pixels & 33.7 to 35.2 AP (mean of 5 seeds) & GFLOPs from 8.1 to 9.9; 140 to 120 images/s on an RTX 3090 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All of these papers report a gain, but three questions stay open for our use.
+\begin{itemize}
+  \item \emph{Is the gain larger than the difference between two training runs?} Only Tao~\cite{tao2026lightweight}
+        repeats the training with several seeds, and finds a standard deviation of 0.1 to 0.2 points.
+  \item \emph{Is it better than a larger input?} The blocks are compared with the plain detector at the same input size.
+        In the papers we read, we did not find a comparison at equal time, where the plain detector gets a larger input.
+  \item \emph{Does it hold without a large GPU?} Speed is measured on cards such as the RTX 3090, while we target an
+        ordinary computer.
+\end{itemize}
+Our work looks at these three questions. We insert context blocks into a trained YOLOv8n, in a way that keeps the
+detector unchanged at the start. We compare it with the plain detector at equal time, on four CPU threads and on a T4 GPU.
+We switch the blocks off after training to see whether the detector uses them, and we repeat the main comparison with
+several seeds.

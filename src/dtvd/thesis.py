@@ -39,6 +39,12 @@ from .viz import SERIES, TEXT_2
 
 PROPOSED_KEYS = ("hybrid",)  # model names containing these are "ours" in tables and figures
 EXCLUDE = ("smoke", "tiny", "mini", "sanity", "overfit", "_seed")  # result folders without tables of their own
+DATASETS = {  # result folder -> dataset and split, as written in the captions
+    "visdrone": ("VisDrone", " val"),
+    "visdrone_testdev": ("VisDrone", " test-dev"),
+    "pilot_visdrone": ("VisDrone, 10-epoch pilot", ""),
+    "uadetrac": ("UA-DETRAC", " test"),
+}
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -49,6 +55,11 @@ def tex_escape(s) -> str:
     for a, b in (("\\", r"\textbackslash{}"), ("_", r"\_"), ("%", r"\%"), ("&", r"\&"), ("#", r"\#"), ("$", r"\$")):
         s = s.replace(a, b)
     return s
+
+
+def _ds_title(ds: str, split: bool = True) -> str:
+    name, part = DATASETS.get(ds, (tex_escape(ds), ""))
+    return name + (part if split else "")
 
 
 def _is_ours(name: str) -> bool:
@@ -74,7 +85,11 @@ def _fmt(v, kind: str) -> str:
 
 
 def latex_table(df: pd.DataFrame, cols: list[tuple], caption: str, label: str, note: str = "") -> str:
-    """cols: (column, header, kind, best) with best in {'max', 'min', None} -> bold best value per column."""
+    """cols: (column, header, kind, best) with best in {'max', 'min', None} -> bold best value per column.
+
+    Columns without any value are left out. A table wider than the text is scaled down to its width.
+    """
+    cols = cols[:1] + [c for c in cols[1:] if c[0] in df and df[c[0]].notna().any()]
     best = {}  # compared on the displayed (rounded) values, so visible ties are all bold
     for col, _, kind, b in cols:
         if b and col in df and df[col].notna().any():
@@ -85,6 +100,7 @@ def latex_table(df: pd.DataFrame, cols: list[tuple], caption: str, label: str, n
         r"\centering\small",
         rf"\caption{{{caption}}}",
         rf"\label{{{label}}}",
+        r"\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%",
         r"\begin{tabular}{l" + "r" * (len(cols) - 1) + "}",
         r"\toprule",
         " & ".join(h for _, h, _, _ in cols) + r" \\",
@@ -101,7 +117,7 @@ def latex_table(df: pd.DataFrame, cols: list[tuple], caption: str, label: str, n
         if _is_ours(row.get(cols[0][0], "")):
             cells[0] = rf"{cells[0]} (ours)"
         lines.append(" & ".join(cells) + r" \\")
-    lines += [r"\bottomrule", r"\end{tabular}"]
+    lines += [r"\bottomrule", r"\end{tabular}}"]
     if note:
         lines.append(rf"\par\smallskip\footnotesize {note}")
     lines.append(r"\end{table}")
@@ -166,7 +182,7 @@ def main_table(df: pd.DataFrame, ds: str) -> str:
     if fps:
         cols.append((fps, "FPS" + (" (GPU)" if "gpu" in fps else ""), "f1", "max"))
     return latex_table(
-        df, cols, f"Accuracy and efficiency on {tex_escape(ds)} (COCO AP in \\%, 640$\\times$640, batch 1).",
+        df, cols, f"Accuracy and efficiency on {_ds_title(ds)} (COCO AP in \\%, 640$\\times$640, batch 1).",
         f"tab:main_{ds}", "AP: COCO AP@[.5:.95], up to 100 detections per image and class (500 for the other columns). Best value per column in bold.",
     )  # fmt: skip
 
@@ -181,7 +197,7 @@ def occlusion_table(df: pd.DataFrame, ds: str) -> str | None:
         ("AP_medium", "AP$_M$", "pct", "max"),
         ("AP_large", "AP$_L$", "pct", "max"),
     ]
-    return latex_table(df, cols, f"AP (\\%) by occlusion level and object scale on {tex_escape(ds)}.", f"tab:occ_{ds}")
+    return latex_table(df, cols, f"AP (\\%) by occlusion level and object scale on {_ds_title(ds)}.", f"tab:occ_{ds}")
 
 
 def robustness_table(summary: pd.DataFrame, ds: str) -> str:
@@ -194,7 +210,7 @@ def robustness_table(summary: pd.DataFrame, ds: str) -> str:
     cols += [(c, tex_escape(c[3:].replace("_", " ")), "pct", "max") for c in syn]
     cols += [(c, tex_escape(c.split(":", 1)[1].split("_")[-1]) + "$^{r}$", "pct", "max") for c in real]
     return latex_table(
-        summary, cols, f"Robustness on {tex_escape(ds)}: AP (\\%) under synthetic corruptions (mean over severities) "
+        summary, cols, f"Robustness on {_ds_title(ds)}: AP (\\%) under synthetic corruptions (mean over severities) "
         "and on real adverse-condition subsets ($^{r}$).", f"tab:rob_{ds}",
         "mPC: mean AP over corruptions and severities; rPC = mPC / clean AP (Michaelis et al.).",
     )  # fmt: skip
@@ -208,7 +224,7 @@ def quant_table(rows: list[dict], ds: str) -> str:
             ("size_MB", "Size (MB)", "f1", "min"), ("AP", "AP", "pct", "max"), ("AP50", "AP$_{50}$", "pct", "max"),
             ("AP_small", "AP$_S$", "pct", "max"), ("latency_ms", "Latency (ms)", "f1", "min"),
             ("FPS", "FPS", "f1", "max")]  # fmt: skip
-    return latex_table(df, cols, f"Post-training quantization on {tex_escape(ds)} (ONNX Runtime; latency at batch 1 on "
+    return latex_table(df, cols, f"Post-training quantization on {_ds_title(ds)} (ONNX Runtime; latency at batch 1 on "
                        f"{int(df['threads'].iloc[0])} CPU threads).", f"tab:quant_{ds}")  # fmt: skip
 
 
@@ -237,7 +253,7 @@ def training_table(curves: dict[str, pd.DataFrame], ds: str) -> str:
             ("last", "mAP$_{50:95}$ last", "pct", "max"), ("last50", "mAP$_{50}$ last", "pct", None),
             ("best", "mAP$_{50:95}$ best", "pct", None), ("best_epoch", "Best epoch", "int", None)]  # fmt: skip
     return latex_table(
-        pd.DataFrame(rows), cols, f"Validation mAP (\\%) during training on {tex_escape(ds)}.", f"tab:training_{ds}",
+        pd.DataFrame(rows), cols, f"Validation mAP (\\%) during training on {_ds_title(ds, split=False)}.", f"tab:training_{ds}",
         "Ultralytics validation metrics on the validation split, as logged after each epoch (not the COCO evaluation).",
     )  # fmt: skip
 
@@ -250,7 +266,7 @@ def gates_table(gates: dict[str, pd.DataFrame], ds: str) -> str:
     cols = [("model", "Model", "str", None), ("epoch", "Epoch", "int", None)]
     cols += [(b, tex_escape(b.split("#")[0].replace(".", " ")), "f3", None) for b in blocks]
     return latex_table(
-        pd.DataFrame(rows), cols, f"Mean $|\\gamma|$ of each inserted block after the last epoch on {tex_escape(ds)}.",
+        pd.DataFrame(rows), cols, f"Mean $|\\gamma|$ of each inserted block after the last epoch on {_ds_title(ds, split=False)}.",
         f"tab:gates_{ds}", "L$k$: layer index the block is attached to (9: backbone end, 15/18/21: P3/P4/P5).",
     )  # fmt: skip
 
@@ -270,7 +286,7 @@ def gates_off_table(runs: dict[str, pd.DataFrame], ds: str) -> str:
             ("delta", "$\\Delta$AP (points)", "f1", None)]  # fmt: skip
     return latex_table(
         pd.concat(frames, ignore_index=True), cols,
-        f"Accuracy of the trained hybrid on {tex_escape(ds)} (val) with inserted blocks switched off ($\\gamma = 0$).",
+        f"Accuracy of the trained hybrid on {_ds_title(ds)} with inserted blocks switched off ($\\gamma = 0$).",
         f"tab:gates_off_{ds}", "none: all blocks on (the trained model); all: every block off. L$k$: layer index.",
     )  # fmt: skip
 
@@ -296,7 +312,7 @@ def sizes_table(df: pd.DataFrame, ds: str) -> str:
             ("AP_small", "AP$_S$", "pct", None), ("AR_small", "AR$_S$", "f3", None),
             ("t4_ms", "T4 (ms)", "f1", None), ("cpu4_ms", "CPU-4 (ms)", "f1", None)]  # fmt: skip
     return latex_table(
-        df, cols, f"AP on {tex_escape(ds)} and latency at batch 1 for several input sizes.", f"tab:sizes_{ds}",
+        df, cols, f"AP on {_ds_title(ds)} and latency at batch 1 for several input sizes.", f"tab:sizes_{ds}",
         "Models trained at 640 px. Latency: T4 GPU in FP16, 4 CPU threads in FP32. yolov8n-hybrid-core is the trained "
         "yolov8n-hybrid with its P4 and P5 GCBlocks switched off.",
     )  # fmt: skip
@@ -340,7 +356,7 @@ def seeds_table(piv: pd.DataFrame, ds: str) -> str:
     cols += [("mean", "Mean", "pct", None), ("std", "Std", "pct", None), ("gain", "Gain", "points", None),
              ("gain_std", "Gain std", "pct", None)]  # fmt: skip
     return latex_table(
-        pd.DataFrame(rows), cols, f"AP (\\%) on {tex_escape(ds)} over training seeds.", f"tab:seeds_{ds}",
+        pd.DataFrame(rows), cols, f"AP (\\%) on {_ds_title(ds)} over training seeds.", f"tab:seeds_{ds}",
         "Std: sample standard deviation over the seeds. Gain: difference to the plain model trained with the same "
         "seed, in points (mean and standard deviation over the seeds).",
     )  # fmt: skip
@@ -382,7 +398,7 @@ def pareto_figure(df: pd.DataFrame, ds: str, path: Path) -> bool:
         ax.set_xlabel(xlabel)
         ax.set_ylabel("AP (%)")
         ax.margins(x=0.25, y=0.12)  # room for the direct labels
-    axes[0][0].set_title(f"Accuracy vs cost - {ds}")
+    axes[0][0].set_title(f"Accuracy vs cost - {_ds_title(ds)}")
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.tight_layout()
     fig.legend(handles, labels, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 1.0))
@@ -483,7 +499,7 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
             if pareto_figure(df, ds, fdir / f"pareto_{ds}.pdf"):
                 written.append(f"figures/pareto_{ds}.pdf")
         elif not ds.startswith("pilot"):  # pilots only have training curves
-            w(f"main_{ds}.tex", pending(f"Accuracy and efficiency on {tex_escape(ds)}.", f"tab:main_{ds}",
+            w(f"main_{ds}.tex", pending(f"Accuracy and efficiency on {_ds_title(ds)}.", f"tab:main_{ds}",
                                         "run scripts/run_benchmark.sh then python -m dtvd.report"))  # fmt: skip
         for sub, name, table in (
             ("curves", "training", training_table),

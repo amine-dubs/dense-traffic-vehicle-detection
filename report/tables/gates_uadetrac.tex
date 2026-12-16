@@ -1,13 +1,14 @@
 \begin{table}[htbp]
 \centering\small
-\caption{Mean $|\gamma|$ of each inserted block after the last epoch on uadetrac.}
+\caption{Mean $|\gamma|$ of each inserted block after the last epoch on UA-DETRAC.}
 \label{tab:gates_uadetrac}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lrrrrrr}
 \toprule
 Model & Epoch & L9 SS2D & L15 SS2D & L15 GCBlock & L18 GCBlock & L21 GCBlock \\
 \midrule
 yolov8n-hybrid (ours) & 61 & 0.147 & 0.278 & 0.138 & 0.044 & 0.022 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \par\smallskip\footnotesize L$k$: layer index the block is attached to (9: backbone end, 15/18/21: P3/P4/P5).
 \end{table}

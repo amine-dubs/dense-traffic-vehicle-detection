@@ -1,7 +1,8 @@
 \begin{table}[htbp]
 \centering\small
-\caption{AP (\%) by occlusion level and object scale on uadetrac.}
+\caption{AP (\%) by occlusion level and object scale on UA-DETRAC test.}
 \label{tab:occ_uadetrac}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lrrrrrr}
 \toprule
 Model & None & Partial & Heavy & AP$_S$ & AP$_M$ & AP$_L$ \\
@@ -11,5 +12,5 @@ yolov8n-hybrid (last) (ours) & 34.7 & 35.2 & 13.6 & 9.3 & 29.9 & 49.4 \\
 yolov8n & 36.7 & 42.0 & \textbf{21.0} & \textbf{10.5} & 31.3 & 53.6 \\
 yolov8n (last) & 36.5 & 37.0 & 15.8 & 9.4 & \textbf{31.7} & 50.5 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}

@@ -82,6 +82,7 @@ def quantize_int8(
 ) -> Path:
     import onnx
     from onnxruntime.quantization import CalibrationMethod, QuantFormat, QuantType, quantize_static
+    from onnxruntime.quantization.registry import QDQRegistry, QLinearOpsRegistry
 
     from .eval.coco import split_images
 
@@ -117,6 +118,8 @@ def quantize_int8(
         print(f"[export] quant_pre_process skipped ({e})")
         src = onnx_fp32
     out = onnx_fp32.with_name(onnx_fp32.stem + ("_int8.onnx" if keep_inserted_fp32 else "_int8full.onnx"))
+    # the masks of SS2D (Where) hold infinite values, which have no INT8 range
+    op_types = sorted((set(QLinearOpsRegistry) | set(QDQRegistry)) - {"Where"})
     quantize_static(
         str(src),
         str(out),
@@ -130,6 +133,7 @@ def quantize_int8(
         # one image at a time: the histogram methods would keep the activations of all images in memory. Not
         # CalibMaxIntermediateOutputs: with MinMax it drops images without reading their range.
         extra_options={"CalibStridedMinMax": 1},
+        op_types_to_quantize=op_types,
         nodes_to_exclude=exclude,
     )
     # copy Ultralytics metadata (names, stride, imgsz, task) so the INT8 model loads with YOLO()/AutoBackend
@@ -185,6 +189,7 @@ def main():
     ap.add_argument("--full-int8", action="store_true", help="hybrids: one more INT8 model, with the blocks in INT8 too")
     ap.add_argument("--int8-sizes", nargs="*", type=int, default=[], help="compare the INT8 models at these sizes too")
     ap.add_argument("--eval", action="store_true", help="compare accuracy + latency of .pt / ONNX FP32 / INT8")
+    ap.add_argument("--skip-pytorch", action="store_true", help="do not score the .pt files (same AP as ONNX FP32)")
     ap.add_argument("--split", default="val", help="split scored by --eval")
     ap.add_argument("--threads", type=int, help="CPU threads for latency measurement")
     ap.add_argument("--out", help="summary json")
@@ -198,7 +203,7 @@ def main():
         for w in a.weights:
             fp32 = export_onnx(w, imgsz, a.opset)
             if k == 0:
-                files += [(str(w), "PyTorch FP32"), (str(fp32), "ONNX FP32")]
+                files += [(str(fp32), "ONNX FP32")] if a.skip_pytorch else [(str(w), "PyTorch FP32"), (str(fp32), "ONNX FP32")]
             if a.int8:
                 hybrid = has_inserted_blocks(fp32)
                 int8 = quantize_int8(fp32, a.calib_data, a.calib_n, imgsz, True, calib_method=a.calib_method)

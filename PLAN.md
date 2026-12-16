@@ -177,6 +177,14 @@ may be more accurate. Steps 2-4 and 6 run two at a time, one per T4 of a Kaggle 
 - [ ] Legal check: law 18-07 and the rule on public bodies' video systems, for exports and for any central storage
 
 ## Log
+- 2026-12-16 (evening): seed 1 on Colab was lost at about epoch 50 (machine closed, no new GPU given), so both seeds are
+  still to train. The INT8 models lost about 5 AP points on Kaggle (yolov8n 0.182 to 0.132 at 640 px, scores in
+  `results/visdrone_testdev/export_int8_8bit_weights.json`). Cause: 8-bit weights overflow in ONNX Runtime on processors
+  without VNNI, and the Kaggle one has none. Weights now use 7 bits (`reduce_range`), the calibration method is
+  picked on val, and activation ranges are read one image at a time; tests for all of it. New score run started on Kaggle.
+  `run_phase3b.sh` has a `peft` step, and its `uadetrac` step now also scores the test images of each weather.
+  Counting error and demo of the prototype: running on a Kaggle CPU session (`notebooks/count_cpu.ipynb`). Report: startup
+  chapter, conclusion, abstracts, local context and the analysis sections are written. Next steps: `docs/CONTINUE.md`.
 - 2026-12-16: chapter 2 written and all references checked on the pages of the papers; chapter 4 has the architecture
   figure, the algorithm of the chunked scan and the share of trainable parameters with LoRA. Generated tables now fit the
   page. UA-DETRAC converted again with the corrected converter on a Kaggle CPU session: 60 train sequences / 8232 images /

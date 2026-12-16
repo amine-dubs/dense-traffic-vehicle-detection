@@ -91,6 +91,12 @@ def test_the_calibration_method_can_be_chosen(monkeypatch, tmp_path):
     }  # fmt: skip
 
 
+def test_the_pytorch_rows_can_be_left_out(monkeypatch, tmp_path):
+    _fake_pipeline(monkeypatch)
+    rows = _run(monkeypatch, tmp_path, "--skip-pytorch")
+    assert [r["format"] for r in rows] == ["ONNX FP32", "ONNX INT8", "ONNX FP32", "ONNX INT8, blocks FP32"]
+
+
 def test_int8_models_can_be_compared_at_more_input_sizes(monkeypatch, tmp_path):
     calls = _fake_pipeline(monkeypatch)
     rows = _run(monkeypatch, tmp_path, "--int8-sizes", "512", "768")
@@ -140,3 +146,36 @@ def test_int8_weights_do_not_overflow_on_cpus_without_vnni(tmp_path):
 @pytest.mark.parametrize("method", ["MinMax", "Percentile"])
 def test_every_calibration_image_counts(tmp_path, method, n_images):
     assert abs(_int8_output_of_white_pixels(tmp_path, n_images, calib_method=method) - 27) < 0.5
+
+
+@pytest.mark.parametrize("method", ["MinMax", "Percentile"])
+def test_the_masks_of_the_state_space_block_do_not_stop_the_calibration(tmp_path, method):
+    """SS2D masks with infinity before an exponential, and a histogram cannot hold an infinite value."""
+    import cv2
+    import numpy as np
+    import onnxruntime as ort
+    import torch
+
+    from dtvd.export import quantize_int8
+    from dtvd.models.modules import SS2D
+
+    torch.manual_seed(0)
+    block = SS2D(8).eval()
+    x = torch.rand(1, 3, 32, 32)
+    net = torch.nn.Sequential(torch.nn.Conv2d(3, 8, 1), block, torch.nn.Conv2d(8, 4, 1)).eval()
+    f = tmp_path / "m.onnx"
+    torch.onnx.export(net, x, str(f), input_names=["images"], opset_version=17, dynamo=False)
+    import onnx
+
+    m = onnx.load(str(f))
+    for n in m.graph.node:  # names as in an exported detector
+        n.name = f"/model.0{n.name}"
+    onnx.save(m, str(f))
+    (tmp_path / "images").mkdir()
+    for i in range(3):
+        noise = np.random.default_rng(i).integers(0, 255, (32, 32, 3), np.uint8)
+        cv2.imwrite(str(tmp_path / "images" / f"{i}.png"), noise)
+    (tmp_path / "data.yaml").write_text(f"path: {tmp_path.as_posix()}\ntrain: images\nval: images\nnames: [car]\n")
+    int8 = quantize_int8(f, str(tmp_path / "data.yaml"), 3, 32, False, calib_method=method)
+    y = ort.InferenceSession(str(int8), providers=["CPUExecutionProvider"]).run(None, {"images": x.numpy()})[0]
+    assert np.isfinite(y).all() and np.abs(y - net(x).detach().numpy()).mean() < 0.1

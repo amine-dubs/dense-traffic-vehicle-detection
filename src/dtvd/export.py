@@ -3,14 +3,19 @@
     python -m dtvd.export --weights runs/visdrone/yolov8n-hybrid/weights/best.pt --imgsz 640 \
         --int8 --calib-data data/processed/visdrone/data.yaml --calib-n 200 --eval --threads 4
 
+    # thesis table: two models, every format, scored on test-dev and timed in turns; INT8 also at other input sizes
+    python -m dtvd.export --weights runs/visdrone/{yolov8n,yolov8n-hybrid}/weights/best.pt --int8 --full-int8 \
+        --calib-data data/processed/visdrone/data.yaml --eval --split test --threads 4 --int8-sizes 512 768 1024 \
+        --out results/visdrone_testdev/export_int8.json
+
 Quantization choices (documented for the thesis):
 
 * Static post-training quantization, QDQ format, per-channel symmetric INT8 weights, UINT8 activations,
   calibration on ``--calib-n`` training images (letterboxed exactly like inference).
 * The box-decoding tail of the Detect head (DFL softmax, anchors, concat) stays FP32: it outputs pixel
   coordinates up to ``imgsz`` that do not fit 8 bits.
-* ``--keep-inserted-fp32`` (default on) keeps the SSM / attention blocks in FP32 (mixed precision): their
-  exp / cumsum / division paths are sensitive to quantization. Turn it off to measure full-INT8 impact.
+* The SSM / attention blocks stay in FP32 (mixed precision): their exp / cumsum / division paths are sensitive to
+  quantization. ``--full-int8`` also makes a version with these blocks in INT8, to measure what that costs.
 """
 
 from __future__ import annotations
@@ -126,48 +131,71 @@ def quantize_int8(
     return out
 
 
+def has_inserted_blocks(onnx_file: Path) -> bool:
+    import onnx
+
+    return any("dtvd_post" in n.name for n in onnx.load(str(onnx_file)).graph.node)
+
+
+def compare(files: list[tuple[str, str]], data: str, split: str, imgsz: int, threads: int | None) -> list[dict]:
+    """Accuracy and CPU latency of (model file, format) pairs, one row each."""
+    from .eval.coco import evaluate
+    from .eval.profile import profile_many
+
+    timed = {r["model"]: r for r in profile_many([f for f, _ in files], imgsz=imgsz, device="cpu", threads=threads)}
+    rows = []
+    for f, fmt in files:
+        # one image per batch: Ultralytics stops the duplicate removal of a batch after 2 s + 0.05 s per image, and on
+        # a slow CPU the last images of a larger batch would lose their boxes
+        acc = evaluate(f, data, split, imgsz, device="cpu", batch=1)
+        keys = ("AP", "AP50", "AP_small", "AP_medium", "AP_large", "AR_small")
+        row = {"model": f, "format": fmt, "imgsz": imgsz, "split": split, "threads": threads}
+        row.update({k: acc.get(k) for k in keys})
+        t = timed.get(f, {})
+        row.update({k: t.get(k) for k in ("latency_ms", "latency_spread_ms", "FPS")})
+        # a checkpoint file holds FP16 weights; weights_MB is the size of the FP32 model that is scored and timed
+        row["size_MB"] = t.get("weights_MB") if f.endswith(".pt") else round(Path(f).stat().st_size / 2**20, 2)
+        rows.append(row)
+        print(row, flush=True)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--weights", required=True, help="trained .pt")
+    ap.add_argument("--weights", nargs="+", required=True, help="trained .pt files")
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--opset", type=int, default=17)
     ap.add_argument("--int8", action="store_true", help="also produce a static INT8 model")
-    ap.add_argument("--calib-data", help="data.yaml for calibration (train split) and --eval (val split)")
+    ap.add_argument("--calib-data", help="data.yaml for calibration (train split) and --eval")
     ap.add_argument("--calib-n", type=int, default=200)
-    ap.add_argument("--full-int8", action="store_true", help="also quantize inserted SSM/attention blocks")
+    ap.add_argument("--full-int8", action="store_true", help="hybrids: one more INT8 model, with the blocks in INT8 too")
+    ap.add_argument("--int8-sizes", nargs="*", type=int, default=[], help="compare the INT8 models at these sizes too")
     ap.add_argument("--eval", action="store_true", help="compare accuracy + latency of .pt / ONNX FP32 / INT8")
+    ap.add_argument("--split", default="val", help="split scored by --eval")
     ap.add_argument("--threads", type=int, help="CPU threads for latency measurement")
     ap.add_argument("--out", help="summary json")
     a = ap.parse_args()
+    if a.int8 and not a.calib_data:
+        ap.error("--int8 needs --calib-data")
 
-    fp32 = export_onnx(a.weights, a.imgsz, a.opset)
-    models = [a.weights, str(fp32)]
-    if a.int8:
-        if not a.calib_data:
-            ap.error("--int8 needs --calib-data")
-        models.append(str(quantize_int8(fp32, a.calib_data, a.calib_n, a.imgsz, not a.full_int8)))
-    if a.eval:
-        from .eval.coco import evaluate
-        from .eval.profile import profile_onnx
-
-        rows = []
-        for m in models:
-            acc = evaluate(m, a.calib_data, "val", a.imgsz, device="cpu")
-            row = {
-                "model": m,
-                "AP": acc["AP"],
-                "AP50": acc["AP50"],
-                "AP_small": acc["AP_small"],
-                "size_MB": round(Path(m).stat().st_size / 2**20, 2),
-            }
-            if m.endswith(".onnx"):
-                p = profile_onnx(m, a.imgsz, runs=30, warmup=5, threads=a.threads)
-                row.update(latency_ms=p["latency_ms"], FPS=p["FPS"])
-            rows.append(row)
-            print(row)
-        if a.out:
-            Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.out).write_text(json.dumps(rows, indent=2))
+    rows = []
+    for k, imgsz in enumerate([a.imgsz, *a.int8_sizes]):
+        files = []
+        for w in a.weights:
+            fp32 = export_onnx(w, imgsz, a.opset)
+            if k == 0:
+                files += [(str(w), "PyTorch FP32"), (str(fp32), "ONNX FP32")]
+            if a.int8:
+                hybrid = has_inserted_blocks(fp32)
+                int8 = quantize_int8(fp32, a.calib_data, a.calib_n, imgsz, True)
+                files.append((str(int8), "ONNX INT8, blocks FP32" if hybrid else "ONNX INT8"))
+                if hybrid and a.full_int8:
+                    files.append((str(quantize_int8(fp32, a.calib_data, a.calib_n, imgsz, False)), "ONNX INT8"))
+        if a.eval:
+            rows += compare(files, a.calib_data, a.split, imgsz, a.threads)
+            if a.out:  # after every size, so that a cut run keeps what it has
+                Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+                Path(a.out).write_text(json.dumps(rows, indent=2))
 
 
 if __name__ == "__main__":

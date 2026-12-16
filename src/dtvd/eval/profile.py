@@ -128,14 +128,15 @@ def profile_torch(model_path: str, imgsz=640, device="cpu", runs=50, warmup=10, 
     }
 
 
-def profile_onnx(path: str, imgsz=640, runs=50, warmup=10, threads=None):
+def profile_onnx(path: str, imgsz=640, runs=50, warmup=10, threads=None, device="cuda"):
     import onnxruntime as ort
 
     rss0 = _peak_rss_mb()
     so = ort.SessionOptions()
     if threads:
         so.intra_op_num_threads = int(threads)
-    providers = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in ort.get_available_providers()]
+    wanted = ("CPUExecutionProvider",) if device == "cpu" else ("CUDAExecutionProvider", "CPUExecutionProvider")
+    providers = [p for p in wanted if p in ort.get_available_providers()]
     sess = ort.InferenceSession(path, so, providers=providers)
     inp = sess.get_inputs()[0]
     x = np.random.rand(1, 3, imgsz, imgsz).astype(np.float32)
@@ -163,43 +164,25 @@ def profile_onnx(path: str, imgsz=640, runs=50, warmup=10, threads=None):
 
 def profile_one(model: str, **kw) -> dict:
     if model.endswith(".onnx"):
-        return profile_onnx(model, kw["imgsz"], kw["runs"], kw["warmup"], kw["threads"])
+        return profile_onnx(model, kw["imgsz"], kw["runs"], kw["warmup"], kw["threads"], kw["device"])
     return profile_torch(model, **kw)
 
 
-def main():
-    from ..utils import select_device
+def profile_many(
+    models: list[str], imgsz=640, device="auto", runs=50, warmup=10, repeats=3, threads=None, half=False, nc=7
+) -> list[dict]:
+    """One row per model, each measured in a fresh process (clean memory measurement).
 
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("models", nargs="+", help="spec yamls, trained .pt or .onnx files")
-    ap.add_argument("--imgsz", type=int, default=640)
-    ap.add_argument("--device", default="auto")
-    ap.add_argument("--runs", type=int, default=50)
-    ap.add_argument("--warmup", type=int, default=10)
-    ap.add_argument("--repeats", type=int, default=3, help="round-robin repeats per model (median reported)")
-    ap.add_argument("--threads", type=int, help="CPU threads (edge-device emulation)")
-    ap.add_argument("--half", action="store_true", help="FP16 (GPU only)")
-    ap.add_argument("--nc", type=int, default=7, help="classes for spec yamls (head size)")
-    ap.add_argument("--out", help="csv/json output")
-    ap.add_argument("--_child", action="store_true", help=argparse.SUPPRESS)
-    a = ap.parse_args()
-
-    dev = select_device(a.device)
-    dev = "cpu" if dev == "cpu" else ("mps" if dev == "mps" else "cuda")
-    kw = dict(imgsz=a.imgsz, device=dev, runs=a.runs, warmup=a.warmup, half=a.half, threads=a.threads, nc=a.nc)
-    if a._child:
-        print("@@" + json.dumps(profile_one(a.models[0], **kw)))
-        return
-
-    # one fresh process per (model, repeat) -> clean memory measurement. Models are measured round-robin and the
-    # median over --repeats is reported, which cancels most of the drift / noise of shared or cloud machines.
-    results = {m: [] for m in a.models}
-    for _ in range(a.repeats):
-        for m in a.models:
-            cmd = [sys.executable, "-m", "dtvd.eval.profile", m, "--_child", "--imgsz", str(a.imgsz)]
-            cmd += ["--device", a.device, "--runs", str(a.runs), "--warmup", str(a.warmup), "--nc", str(a.nc)]
-            cmd += (["--threads", str(a.threads)] if a.threads else []) + (["--half"] if a.half else [])
-            out = subprocess.run(cmd, capture_output=True, text=True)
+    The models are measured in turns and the median over ``repeats`` is reported, which cancels most of the drift and
+    noise of shared or cloud machines.
+    """
+    results = {m: [] for m in models}
+    for _ in range(repeats):
+        for m in models:
+            cmd = [sys.executable, "-m", "dtvd.eval.profile", m, "--_child", "--imgsz", str(imgsz)]
+            cmd += ["--device", device, "--runs", str(runs), "--warmup", str(warmup), "--nc", str(nc)]
+            cmd += (["--threads", str(threads)] if threads else []) + (["--half"] if half else [])
+            out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
             line = [x for x in out.stdout.splitlines() if x.startswith("@@")]
             if not line:
                 print(f"[profile] {m} failed:\n{out.stderr[-2000:]}")
@@ -219,8 +202,37 @@ def main():
         print(
             f"{r['model']:28s} {r['backend']:18s} params={r.get('params_M', '-')}M GFLOPs={r.get('GFLOPs', '-')} "
             f"(+{r.get('inserted_GFLOPs', '-')} inserted) {r['latency_ms']:.1f} ms (spread {r['latency_spread_ms']}) "
-            f"{r['FPS']} FPS  mem={r['peak_mem_MB']} MB  size={r['weights_MB']} MB"
+            f"{r['FPS']} FPS  mem={r['peak_mem_MB']} MB  size={r['weights_MB']} MB",
+            flush=True,
         )
+    return rows
+
+
+def main():
+    from ..utils import select_device
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("models", nargs="+", help="spec yamls, trained .pt or .onnx files")
+    ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--device", default="auto")
+    ap.add_argument("--runs", type=int, default=50)
+    ap.add_argument("--warmup", type=int, default=10)
+    ap.add_argument("--repeats", type=int, default=3, help="round-robin repeats per model (median reported)")
+    ap.add_argument("--threads", type=int, help="CPU threads (edge-device emulation)")
+    ap.add_argument("--half", action="store_true", help="FP16 (GPU only)")
+    ap.add_argument("--nc", type=int, default=7, help="classes for spec yamls (head size)")
+    ap.add_argument("--out", help="csv/json output")
+    ap.add_argument("--_child", action="store_true", help=argparse.SUPPRESS)
+    a = ap.parse_args()
+
+    if a._child:
+        dev = select_device(a.device)
+        dev = "cpu" if dev == "cpu" else ("mps" if dev == "mps" else "cuda")
+        kw = dict(imgsz=a.imgsz, device=dev, runs=a.runs, warmup=a.warmup, half=a.half, threads=a.threads, nc=a.nc)
+        print("@@" + json.dumps(profile_one(a.models[0], **kw)))
+        return
+
+    rows = profile_many(a.models, a.imgsz, a.device, a.runs, a.warmup, a.repeats, a.threads, a.half, a.nc)
     if a.out and rows:
         import pandas as pd
 

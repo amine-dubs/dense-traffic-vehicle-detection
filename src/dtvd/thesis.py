@@ -201,16 +201,15 @@ def robustness_table(summary: pd.DataFrame, ds: str) -> str:
 
 
 def quant_table(rows: list[dict], ds: str) -> str:
+    """Every model, format and input size of dtvd.export --eval."""
     df = pd.DataFrame(rows)
-    df["format"] = df["model"].map(
-        lambda m: "PyTorch FP32" if m.endswith(".pt") else ("ONNX INT8" if "int8" in m else "ONNX FP32")
-    )
-    cols = [("format", "Format", "str", None), ("size_MB", "Size (MB)", "f1", "min"), ("AP", "AP", "pct", "max"),
-            ("AP50", "AP$_{50}$", "pct", "max"), ("AP_small", "AP$_S$", "pct", "max"),
-            ("latency_ms", "Latency (ms)", "f1", "min"), ("FPS", "FPS", "f1", "max")]  # fmt: skip
-    model = _model_name(rows[0]["model"])
-    return latex_table(df, cols, f"Post-training quantization of {tex_escape(model)} on {tex_escape(ds)} "
-                       "(ONNX Runtime, CPU).", f"tab:quant_{ds}")  # fmt: skip
+    df["name"] = df["model"].map(_model_name)
+    cols = [("name", "Model", "str", None), ("format", "Format", "str", None), ("imgsz", "Input", "int", None),
+            ("size_MB", "Size (MB)", "f1", "min"), ("AP", "AP", "pct", "max"), ("AP50", "AP$_{50}$", "pct", "max"),
+            ("AP_small", "AP$_S$", "pct", "max"), ("latency_ms", "Latency (ms)", "f1", "min"),
+            ("FPS", "FPS", "f1", "max")]  # fmt: skip
+    return latex_table(df, cols, f"Post-training quantization on {tex_escape(ds)} (ONNX Runtime; latency at batch 1 on "
+                       f"{int(df['threads'].iloc[0])} CPU threads).", f"tab:quant_{ds}")  # fmt: skip
 
 
 def overhead_table(df: pd.DataFrame) -> str:

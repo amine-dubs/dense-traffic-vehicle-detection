@@ -172,3 +172,29 @@ def test_a_generated_table_is_not_replaced_by_a_pending_box(tmp_path):
     assert (tables / "datasets.tex").read_text() == "real table"
     assert "tables/datasets.tex" not in files
     assert "Pending" in (tables / "overhead.tex").read_text()  # no table yet: the box is written
+
+
+def test_quantization_table_lists_every_model_format_and_size(tmp_path):
+    d = tmp_path / "results" / "visdrone_testdev"
+    d.mkdir(parents=True)
+    common = {"split": "test", "threads": 4, "AP50": 0.3, "AP_small": 0.1, "FPS": 10.0}
+    rows = []
+    for m, fmt, size, mb, ap, ms in (
+        ("yolov8n", "PyTorch FP32", 640, 12.0, 0.182, 120.0),
+        ("yolov8n", "ONNX INT8", 640, 3.3, 0.178, 45.0),
+        ("yolov8n-hybrid", "ONNX INT8, blocks FP32", 640, 4.5, 0.184, 60.0),
+        ("yolov8n-hybrid", "ONNX INT8", 768, 3.8, 0.2, 80.0),
+    ):
+        suffix = ".pt" if "Py" in fmt else "_int8.onnx"
+        rows.append(
+            {"model": f"runs/visdrone/{m}/weights/best{suffix}", "format": fmt, "imgsz": size, "AP": ap}
+            | {"latency_ms": ms, "size_MB": mb}
+            | common
+        )
+    (d / "export_int8.json").write_text(json.dumps(rows))
+    generate(tmp_path / "results", tmp_path / "data", tmp_path / "report")
+    t = (tmp_path / "report" / "tables" / "quantization_visdrone_testdev.tex").read_text()
+    assert "yolov8n & ONNX INT8 & 640 & \\textbf{3.3} & 17.8" in t
+    assert "yolov8n-hybrid (ours) & ONNX INT8, blocks FP32 & 640 & 4.5 & 18.4" in t
+    assert "yolov8n-hybrid (ours) & ONNX INT8 & 768 & 3.8 & \\textbf{20.0}" in t
+    assert "4 CPU threads" in t

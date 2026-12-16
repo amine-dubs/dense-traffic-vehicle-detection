@@ -237,3 +237,20 @@ def test_dataset_table_uses_the_committed_statistics_when_the_data_is_not_here(t
     generate(tmp_path / "results", tmp_path / "data", tmp_path / "report")
     table = (tmp_path / "report" / "tables" / "datasets.tex").read_text()
     assert r"1\,111" in table and r"3\,333" in table and r"2\,222" not in table
+
+
+def test_counting_table_gives_the_error_over_all_sequences_and_per_weather(tmp_path):
+    d = tmp_path / "results" / "uadetrac_counting"
+    d.mkdir(parents=True)
+    cols = ["sequence", "weather", "frames", "true_in", "true_out", "counted_in", "counted_out", "ms_per_frame"]
+    rows = [["A", "sunny", 10, 20, 0, 18, 0, 90.0], ["B", "rainy", 10, 10, 10, 10, 14, 90.0]]
+    pd.DataFrame(rows, columns=cols).to_csv(d / "yolov8n.csv", index=False)
+    files = generate(tmp_path / "results", tmp_path / "data", tmp_path / "report")
+    assert "tables/counting_uadetrac.tex" in files and "tables/main_uadetrac_counting.tex" not in files
+    table = (tmp_path / "report" / "tables" / "counting_uadetrac.tex").read_text()
+    body = [line for line in table.splitlines() if line.startswith("yolov8n")]
+    assert body == [
+        r"yolov8n & all & 2 & 40 & 42 & 15.0 \\",  # (2 + 0 + 0 + 4) / 40
+        r"yolov8n & rainy & 1 & 20 & 24 & 20.0 \\",
+        r"yolov8n & sunny & 1 & 20 & 18 & 10.0 \\",
+    ]

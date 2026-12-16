@@ -2,6 +2,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 import dtvd.eval.coco
 import dtvd.eval.profile
 from dtvd import export
@@ -98,9 +100,9 @@ def test_int8_models_can_be_compared_at_more_input_sizes(monkeypatch, tmp_path):
     assert [(n, s) for n, s, *_ in calls["profile"]] == [(6, 640), (2, 512), (2, 768)]
 
 
-def test_int8_weights_do_not_overflow_on_cpus_without_vnni(tmp_path):
-    """Without VNNI, ONNX Runtime adds two 8-bit products in 16 bits: two large weights on bright pixels overflow.
-    On a CPU with VNNI this test passes with any setting."""
+def _int8_output_of_white_pixels(tmp_path, n_images, **kw):
+    """Sum of nine white pixels of three channels by a convolution with weights 1, after INT8 quantization. Only one of
+    the calibration images is white."""
     import cv2
     import numpy as np
     import onnx
@@ -120,9 +122,21 @@ def test_int8_weights_do_not_overflow_on_cpus_without_vnni(tmp_path):
     model.ir_version = 8
     onnx.save(model, tmp_path / "m.onnx")
     (tmp_path / "images").mkdir()
-    cv2.imwrite(str(tmp_path / "images" / "white.png"), np.full((32, 32, 3), 255, np.uint8))
+    for i in range(n_images):
+        cv2.imwrite(str(tmp_path / "images" / f"{i:02d}.png"), np.full((32, 32, 3), 60 if i else 255, np.uint8))
     (tmp_path / "data.yaml").write_text(f"path: {tmp_path.as_posix()}\ntrain: images\nval: images\nnames: [car]\n")
-    int8 = quantize_int8(tmp_path / "m.onnx", str(tmp_path / "data.yaml"), 1, 32)
+    int8 = quantize_int8(tmp_path / "m.onnx", str(tmp_path / "data.yaml"), n_images, 32, **kw)
     x = {"images": np.ones((1, 3, 32, 32), np.float32)}
-    y = ort.InferenceSession(str(int8), providers=["CPUExecutionProvider"]).run(None, x)[0]
-    assert abs(y[0, 0, 16, 16] - 27) < 0.5  # nine white pixels of three channels, all weights 1
+    return ort.InferenceSession(str(int8), providers=["CPUExecutionProvider"]).run(None, x)[0][0, 0, 16, 16]
+
+
+def test_int8_weights_do_not_overflow_on_cpus_without_vnni(tmp_path):
+    """Without VNNI, ONNX Runtime adds two 8-bit products in 16 bits: two large weights on bright pixels overflow.
+    On a CPU with VNNI this test passes with any setting."""
+    assert abs(_int8_output_of_white_pixels(tmp_path, 1) - 27) < 0.5
+
+
+@pytest.mark.parametrize("n_images", [20, 21])
+@pytest.mark.parametrize("method", ["MinMax", "Percentile"])
+def test_every_calibration_image_counts(tmp_path, method, n_images):
+    assert abs(_int8_output_of_white_pixels(tmp_path, n_images, calib_method=method) - 27) < 0.5

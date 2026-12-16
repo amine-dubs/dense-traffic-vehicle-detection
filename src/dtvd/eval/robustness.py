@@ -67,7 +67,8 @@ def main():
     ap.add_argument("--models", nargs="+", required=True, help="trained .pt / .onnx")
     ap.add_argument("--data", required=True)
     ap.add_argument("--split", default="val")
-    ap.add_argument("--corruptions", nargs="+", default=WEATHER, help=f"subset of {list(CORRUPTIONS)} or 'all'")
+    ap.add_argument("--corruptions", nargs="*", default=WEATHER,
+                    help=f"subset of {list(CORRUPTIONS)} or 'all'; nothing: only the real conditions")  # fmt: skip
     ap.add_argument("--severities", nargs="+", type=int, default=[1, 2, 3, 4, 5])
     ap.add_argument("--no-real", action="store_true", help="skip real adverse-condition subsets")
     ap.add_argument("--max-images", type=int, help="random subset of the split (CPU budget)")

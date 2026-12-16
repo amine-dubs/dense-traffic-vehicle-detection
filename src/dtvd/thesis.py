@@ -14,6 +14,7 @@ Inputs (all produced by the pipeline):
     results/<ds>/comparison.csv   (dtvd.report)    -> tables/main_<ds>.tex, tables/occlusion_<ds>.tex,
                                                       figures/pareto_<ds>.pdf
     results/<ds>/robustness.csv / _summary.csv     -> tables/robustness_<ds>.tex, figures/robustness_<ds>.pdf
+    results/<ds>_counting/<model>.csv (dtvd.app.count_eval) -> tables/counting_<ds>.tex
     results/<ds>/export_int8.json  (dtvd.export)   -> tables/quantization_<ds>.tex
     results/**/overhead*.csv       (dtvd.eval.overhead) -> tables/overhead.tex
     results/<ds>/curves/<model>.csv (a run's results.csv) -> tables/training_<ds>.tex
@@ -211,6 +212,9 @@ def robustness_table(summary: pd.DataFrame, ds: str) -> str:
             ("rPC", "rPC (\\%)", "pct", "max")]  # fmt: skip
     cols += [(c, tex_escape(c[3:].replace("_", " ")), "pct", "max") for c in syn]
     cols += [(c, tex_escape(c.split(":", 1)[1].split("_")[-1]) + "$^{r}$", "pct", "max") for c in real]
+    if not syn:
+        cols[1] = ("clean_AP", "All", "pct", "max")
+        return latex_table(summary, cols, f"AP (\\%) on {_ds_title(ds)} for the test images of each weather.", f"tab:rob_{ds}")
     return latex_table(
         summary, cols, f"Robustness on {_ds_title(ds)}: AP (\\%) under synthetic corruptions (mean over severities) "
         "and on real adverse-condition subsets ($^{r}$).", f"tab:rob_{ds}",
@@ -228,6 +232,23 @@ def quant_table(rows: list[dict], ds: str) -> str:
             ("FPS", "FPS", "f1", "max")]  # fmt: skip
     return latex_table(df, cols, f"Post-training quantization on {_ds_title(ds)} (ONNX Runtime; latency at batch 1 on "
                        f"{int(df['threads'].iloc[0])} CPU threads).", f"tab:quant_{ds}")  # fmt: skip
+
+
+def counting_table(runs: dict[str, pd.DataFrame], ds: str) -> str:
+    """Line counts of the prototype against the true tracks (dtvd.app.count_eval), over all sequences and per weather."""
+    from .app.count_eval import summary
+
+    rows = []
+    for model, df in runs.items():
+        parts = [("all", df)] + list(df.groupby("weather"))
+        for weather, part in parts:
+            s = summary(part.to_dict("records"))
+            rows.append({"model": model, "weather": weather} | {k: s[k] for k in ("sequences", "true", "counted", "error")})
+    cols = [("model", "Model", "str", None), ("weather", "Weather", "str", None), ("sequences", "Sequences", "int", None),
+            ("true", "True", "int", None), ("counted", "Counted", "int", None), ("error", "Error (\\%)", "pct", None)]  # fmt: skip
+    return latex_table(pd.DataFrame(rows), cols, f"Vehicles crossing the line in the {ds} test sequences, and vehicles "
+                       "counted by the prototype.", "tab:counting", "Error: sum over sequences and directions of the absolute "
+                       "difference between the two counts, divided by the true count.")  # fmt: skip
 
 
 def overhead_table(df: pd.DataFrame) -> str:
@@ -492,6 +513,11 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
         ds_dirs = [results / d for d in datasets if (results / d).exists()]
     for d in ds_dirs:
         ds = d.name
+        if ds.endswith("_counting"):
+            if runs := {p.stem: pd.read_csv(p) for p in sorted(d.glob("*.csv"))}:
+                ds = ds.removesuffix("_counting")
+                w(f"counting_{ds}.tex", counting_table(runs, _ds_title(ds, split=False)))
+            continue
         comp = d / "comparison.csv"
         if comp.exists():
             df = pd.read_csv(comp)

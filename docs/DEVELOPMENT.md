@@ -31,6 +31,7 @@ black -l 120 src tests
 | `src/dtvd/export.py`, `report.py` | ONNX/INT8, comparison tables |
 | `src/dtvd/app/` | traffic prototype (tracking, counting, density, flow); `count_eval`: its counting error on UA-DETRAC |
 | `notebooks/deploy_cpu.ipynb` | INT8 exports and example detections on a free CPU session |
+| `notebooks/count_cpu.ipynb` | counting error and demo of the prototype on UA-DETRAC, on a free CPU session |
 | `src/dtvd/thesis.py`, `report/` | generated LaTeX tables/figures + thesis skeleton (`report/README.md` rules) |
 | `scripts/run_benchmark.sh` | train and score a list of specs on one dataset (`SEED=1`: with another training seed) |
 | `scripts/run_phase3b.sh`, `notebooks/run_phase3b.ipynb` | the seed runs and the UA-DETRAC runs on Kaggle, one model per GPU |
@@ -62,6 +63,9 @@ black -l 120 src tests
 - Use the notation of `report/chapters/04_method.tex`.
 
 ## Known pitfalls (learned the hard way, do not reintroduce)
+- INT8 (`export.py`): keep `reduce_range=True`. On CPUs without VNNI (Kaggle, many laptops), 8-bit weights overflow inside
+  ONNX Runtime and the AP drops without an error. Keep `CalibStridedMinMax: 1` too, and do not use
+  `CalibMaxIntermediateOutputs`: with MinMax it drops calibration images without using them (tests for both).
 - Ultralytics stops non-maximum suppression after 2 s + 0.05 s per image of the batch. On a slow CPU a large batch loses
   detections without an error, so score on the CPU with batch 1.
 - In a notebook, `!command {NAME}` is filled in only if every brace of the line can be filled in. One other brace (for

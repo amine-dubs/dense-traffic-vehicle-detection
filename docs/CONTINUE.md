@@ -1,10 +1,10 @@
 # Continue the project from here
 
-State on 16 December 2026, 16:45. Read this first, then `docs/PROJECT.md` (official brief), `docs/DEVELOPMENT.md` (setup, rules,
+State on 16 December 2026, end of the day. Read this first, then `docs/PROJECT.md` (official brief), `docs/DEVELOPMENT.md` (setup, rules,
 pitfalls) and `PLAN.md` (task list, decisions, log of every run).
 
 ## Where we are
-- The package, the tests, the prototype and the report skeleton work. Chapter 5 of the report is written for the runs so far.
+- The package, the tests and the prototype work. Every chapter of the report is written for the results we have.
 - Trained on VisDrone (vehicle classes, 640 px, seed 0): yolov8n, yolo11n, the hybrid and three variants, and the P2 models.
   Trained on UA-DETRAC: yolov8n and the hybrid, but with the test set used to pick the checkpoint, so it has to be redone.
 - All scores, curves and timings are in `results/`. The numbers behind each conclusion are in the log of `PLAN.md`.
@@ -22,45 +22,49 @@ Review of 15 December 2026 (details in the log of `PLAN.md`):
   scores. The VisDrone results stand. The old UA-DETRAC scores in `results/uadetrac/` must not be used
   (`dataset_stats.json` there is new, from the corrected converter).
 - The UA-DETRAC converter had two label errors, now fixed. Convert the data again before any training (the notebook does).
-- Order of the next runs: (1) seeds, (2) UA-DETRAC, (3) the four single-mechanism models `yolov8n-eca`, `-gc`, `-linattn`
-  and `-ssm` on VisDrone (contribution 1 needs them; about 8 GPU hours), (4) yolov8s against the hybrid on GPU and CPU,
-  (5) INT8, LoRA and real weather. All these steps are choices in the first cell of `notebooks/run_phase3b.ipynb`.
-- Chapter 2 (state of the art) and chapter 4 (method, with the architecture figure and the algorithm) are written. Both
-  authors should read the cited papers before the defense.
+- Both authors should read the report and the cited papers before the defense.
 
-## Jobs that were running on 16 December (collect these first)
-1. **Seed 1 on Colab** (VisDrone, yolov8n then yolov8n-hybrid, then the test-dev scores at several input sizes). At 16:34
-   yolov8n was at epoch 44 of 100; everything should be done around 21:45. The files are on the Colab machine only and
-   **disappear with the session**: `/content/dtvd/results/visdrone_seed1/`, `/content/dtvd/results/visdrone_testdev_seed1/`
-   and the curves and weights in `/content/dtvd/runs/visdrone_seed1/`. If they are lost, the `seeds` step below trains
-   seed 1 again. Seed 2 comes after seed 1 in the same chain and will probably not finish.
-2. **INT8 on a Kaggle CPU session** (notebook `deploy-cpu`, Version 2; from `notebooks/deploy_cpu.ipynb`). Expected in its
-   output: `results/visdrone_testdev/export_int8.json`, `results/visdrone_testdev/figures/examples_visdrone.jpg` and the
-   `.json` next to it. Version 1 failed (fixed); check the log of Version 2 before using it.
-3. **Counting error of the prototype: not started.** It needs the raw UA-DETRAC videos and the trained weights, no GPU,
-   and takes roughly one hour per model on 4 CPU threads:
-   `python -m dtvd.app.count_eval --model <best.pt> --src <raw UA-DETRAC> --step 2 --out results/uadetrac_counting/<model>.csv`
+## Results to collect (CPU jobs of 16 December, on Kaggle)
+1. **INT8** (notebook `deploy-cpu`, newest version; from `notebooks/deploy_cpu.ipynb`). Output:
+   `results/visdrone/calibration/*.json`, `results/visdrone_testdev/export_int8.json` and
+   `results/visdrone_testdev/figures/examples_visdrone.jpg`. The scores of Version 2 used 8-bit weights, which overflow on
+   that processor; they are kept in `export_int8_8bit_weights.json` for comparison. Version 3 failed and has no scores.
+2. **Counting error and demo of the prototype** (notebook `uadetrac-cpu`, Version 1; from `notebooks/count_cpu.ipynb`).
+   Output: `results/uadetrac_counting/<model>.csv` and the demo files next to them. `dtvd.thesis` makes the table
+   `counting_uadetrac`.
 
-After copying the files into `results/`, run `python -m dtvd.thesis`. Chapter 6 still inputs `quantization_visdrone`; the
-table of the INT8 job is `quantization_visdrone_testdev`. The last paragraph of chapter 2 says that the main comparison is
-repeated with several seeds: keep it only when the seed results are in.
+After copying the files into `results/`, run `python -m dtvd.thesis` and fill the open places of chapter 6.
 
-## Next: the two training jobs of Phase 3b (steps 2 and 3)
-**On Kaggle they have not been started** (the GPU quota comes back on 19 December, 01:00). They need a Kaggle account with a verified phone number (for the GPU and Internet access)
-and about 12 of its 30 weekly GPU hours. Any account works: the notebook clones this public repository.
+Seed 1 was started on Colab on 16 December and was lost at about epoch 50 when Colab closed the machine. Nothing of it can be
+used: run `seeds` below. Free Colab is too unreliable for runs of several hours.
+
+## Next: the training runs, in this order
+Every run is one Kaggle session with the same notebook. Only the word in the first code cell changes.
+
+| Order | `STEP` | What it trains | Time (estimate) | Fills |
+|---|---|---|---|---|
+| 1 | `seeds` | yolov8n and the hybrid with seeds 1 and 2 | 7 h | is the gain real? (chapter 5, conclusion, abstracts) |
+| 2 | `uadetrac` | both models on UA-DETRAC, corrected labels | 4 to 5 h | second dataset (chapter 5) |
+| 3 | `ablations` | yolov8n with one kind of block: ECA, GC, linear attention, SS2D | 4 to 5 h | ablation section |
+| 4 | `yolov8s` | the plain larger model, and with blocks | 7 h | is a larger plain model better on the GPU? |
+| 5 | `peft` | the hybrid with LoRA and with a frozen backbone | 3 h | fine-tuning section |
+
+Kaggle gives 30 GPU hours a week per account, so this is about one week. You need an account with a verified phone number
+(for the GPU and Internet access). Any account works: the notebook clones this public repository.
 
 1. On Kaggle: new notebook, File > Import Notebook > Link, with
    `https://raw.githubusercontent.com/amine-dubs/dense-traffic-vehicle-detection/main/notebooks/run_phase3b.ipynb`
 2. Session options: Accelerator **GPU T4 x2**, Internet **on**.
-3. First code cell: `STEP = "seeds"` (about 7 h) or `STEP = "uadetrac"` (4 to 5 h). For `uadetrac`, also add the Kaggle
-   dataset `bratjay/ua-detrac-orig` as input. Use one notebook per step; importing again resets `STEP` to `"seeds"`.
+3. First code cell: set `STEP`. For `uadetrac`, also add the Kaggle dataset `bratjay/ua-detrac-orig` as input. Use one
+   notebook per step; importing again resets `STEP` to `"seeds"`.
 4. Save Version > Save & Run All (Commit). The run goes on without a browser.
 5. After 30 to 40 minutes, read the Logs of that version. The image counts must be 6471 / 548 / 1610 for VisDrone, or 8232
    (train + val) and 5625 (test) for UA-DETRAC; the notebook stops if they are not. Then one line every 10 minutes gives
    the epochs done and the use of both GPUs. The epochs must grow.
 
-Both steps were tested on Kaggle CPU sessions with 8 real images per split. The runner ends with `exit 0` even if one
-model failed, so check `logs/*.log` and the result files listed below.
+`seeds` and `uadetrac` were tested on Kaggle CPU sessions with 8 real images per split, and the two models of `peft` with a
+short training on made-up images. The runner ends with `exit 0` even if one model failed, so check `logs/*.log` and the
+result files.
 
 ## When the runs are done
 1. Copy `dtvd/results/` from the output of each version into `results/` (or use the text block at the end of the log).
@@ -75,14 +79,24 @@ model failed, so check `logs/*.log` and the result files listed below.
    values, `sec:sizes`, and the limits at the end. Add the `seeds` table with `\gentable`.
 6. Tick steps 2 and 3 in `PLAN.md`, add a log entry with the numbers, then go on with steps 4 and 5 of Phase 3b.
 
-## After that
-Phase 3b steps 4 and 5 (yolov8s, 1024 px, INT8, tier table), then Phase 4 (quantization, robustness on real weather,
-occlusion) and the open chapters of the report. `grep -rn "todo{" report/chapters` lists what is still to write.
+## What is still open in the report
+`grep -rn "todo{" report` lists every place. On 16 December these were left:
+- Title page: the jury. Acknowledgements.
+- Chapter 5: UA-DETRAC and real weather (run 2, which also writes `results/uadetrac/robustness_summary.csv` with the AP for
+  sunny, cloudy, rainy and night images; table `robustness_uadetrac`), ablations (run 3), fine-tuning (run 5). UA-DETRAC
+  has no fog; BDD100K has some foggy images.
+- Chapter 6: see "Results to collect" above.
+- Chapter 2, last paragraph: it says that the main comparison is repeated with several seeds. Keep it only when run 1 is in.
+- After run 1, update the sentences about one training run per model: abstracts, chapter 5 (comparison, input size, limits)
+  and chapter 8.
+- Chapter 7: the prices, growth and salaries are assumptions. The preference margin in tenders, the rule on Internet
+  connections and the licences must be checked by the incubator's legal adviser.
+
 The supervisor has not yet confirmed decisions D1 to D7 (see `PLAN.md`).
 
 ## What is not in the repository
 - **Trained weights** of the runs so far: in the output of the private Kaggle notebook `train-kaggle-colab` of
-  aminebellatreche (Versions 9 to 12; ask for access). Steps 2 to 4 do not need them: they start from the COCO weights.
+  aminebellatreche (Versions 9 to 12; ask for access). The training runs do not need them: they start from the COCO weights.
   Timing, INT8, robustness and the demo video do.
 - **Datasets**: `python -m dtvd.data.download visdrone`, and the Kaggle dataset above for UA-DETRAC.
 - **Pitch files**: shared privately between the authors.

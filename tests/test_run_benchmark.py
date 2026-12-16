@@ -216,6 +216,11 @@ def test_phase3b_uadetrac_scores_the_test_split_and_runs_in_turn_on_one_gpu(tmp_
             f"-m dtvd.eval.coco --model {run}/last.pt {data} --split test --out results/uadetrac/{m}_last_coco.json",
             "-m dtvd.report --results results/uadetrac --runs runs/uadetrac_val",
         ]
+    best = " ".join(f"runs/uadetrac_val/{m}/weights/best.pt" for m in ("yolov8n", "yolov8n-hybrid"))
+    expected.append(  # real weather: the test images of each weather, no simulated ones
+        f"-m dtvd.eval.robustness --models {best} --data data/processed/uadetrac_val/data.yaml --split test "
+        "--corruptions --out results/uadetrac/robustness.csv"
+    )
     assert [c for _, c in _recorded(tmp_path)] == expected
 
 

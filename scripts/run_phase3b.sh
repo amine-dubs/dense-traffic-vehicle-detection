@@ -102,6 +102,11 @@ for G in 0 1; do
     fi
 done
 wait
+if [ "$STEP" = uadetrac ]; then  # AP for the test images of each weather
+    python -m dtvd.eval.robustness --models runs/uadetrac_val/{yolov8n,yolov8n-hybrid}/weights/best.pt \
+        --data data/processed/uadetrac_val/data.yaml --split test --corruptions --out results/uadetrac/robustness.csv \
+        > logs/uadetrac_weather.log 2>&1
+fi
 [ "$STEP" != yolov8s ] || speed > logs/yolov8s_speed.log 2>&1
 [ $JOB != on_visdrone ] || python -m dtvd.report --results results/visdrone_testdev --runs runs/visdrone
 echo "$STEP: done. Logs in logs/"

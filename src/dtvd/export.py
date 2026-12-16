@@ -48,12 +48,12 @@ class _CalibReader:
 
         self.images, self.imgsz, self.name = images, imgsz, input_name
         self.lb = LetterBox((imgsz, imgsz), auto=False, stride=32)
-        self.i = 0
+        self.rewind()
 
     def get_next(self):
         import cv2
 
-        if self.i >= len(self.images):
+        if self.i >= self.end:
             return None
         img = cv2.imread(str(self.images[self.i]))
         self.i += 1
@@ -61,8 +61,14 @@ class _CalibReader:
         x = np.ascontiguousarray(img, dtype=np.float32)[None] / 255.0
         return {self.name: x}
 
+    def __len__(self):
+        return len(self.images)
+
+    def set_range(self, start_index: int, end_index: int):
+        self.i, self.end = start_index, end_index
+
     def rewind(self):
-        self.i = 0
+        self.i, self.end = 0, len(self.images)
 
 
 def quantize_int8(
@@ -121,7 +127,9 @@ def quantize_int8(
         activation_type=QuantType.QUInt8,
         weight_type=QuantType.QInt8,
         calibrate_method=CalibrationMethod[calib_method],
-        extra_options={"CalibMaxIntermediateOutputs": 10},  # histogram methods keep every activation until then
+        # one image at a time: the histogram methods would keep the activations of all images in memory. Not
+        # CalibMaxIntermediateOutputs: with MinMax it drops images without reading their range.
+        extra_options={"CalibStridedMinMax": 1},
         nodes_to_exclude=exclude,
     )
     # copy Ultralytics metadata (names, stride, imgsz, task) so the INT8 model loads with YOLO()/AutoBackend

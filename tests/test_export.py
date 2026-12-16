@@ -16,7 +16,8 @@ def _fake_pipeline(monkeypatch):
         f.write_bytes(b"x" * 2**20)
         return f
 
-    def quantize_int8(fp32, data, n, imgsz, keep_inserted_fp32):
+    def quantize_int8(fp32, data, n, imgsz, keep_inserted_fp32, calib_method="MinMax"):
+        calls["method"] = calib_method
         calls["int8"].append((Path(fp32).parent.parent.name, imgsz, keep_inserted_fp32))
         f = fp32.with_name(fp32.stem + ("_int8.onnx" if keep_inserted_fp32 else "_int8full.onnx"))
         f.write_bytes(b"x")
@@ -79,6 +80,15 @@ def test_without_full_int8_the_inserted_blocks_stay_fp32(monkeypatch, tmp_path):
     assert all(keep for _, _, keep in calls["int8"])
 
 
+def test_the_calibration_method_can_be_chosen(monkeypatch, tmp_path):
+    calls = _fake_pipeline(monkeypatch)
+    rows = _run(monkeypatch, tmp_path, "--calib-method", "Percentile")
+    assert calls["method"] == "Percentile"
+    assert {r["format"]: r.get("calib_method") for r in rows} == {
+        "PyTorch FP32": None, "ONNX FP32": None, "ONNX INT8": "Percentile", "ONNX INT8, blocks FP32": "Percentile"
+    }  # fmt: skip
+
+
 def test_int8_models_can_be_compared_at_more_input_sizes(monkeypatch, tmp_path):
     calls = _fake_pipeline(monkeypatch)
     rows = _run(monkeypatch, tmp_path, "--int8-sizes", "512", "768")
@@ -86,3 +96,33 @@ def test_int8_models_can_be_compared_at_more_input_sizes(monkeypatch, tmp_path):
         (f, s) for s in (512, 768) for f in ("ONNX INT8", "ONNX INT8, blocks FP32")
     ]
     assert [(n, s) for n, s, *_ in calls["profile"]] == [(6, 640), (2, 512), (2, 768)]
+
+
+def test_int8_weights_do_not_overflow_on_cpus_without_vnni(tmp_path):
+    """Without VNNI, ONNX Runtime adds two 8-bit products in 16 bits: two large weights on bright pixels overflow.
+    On a CPU with VNNI this test passes with any setting."""
+    import cv2
+    import numpy as np
+    import onnx
+    import onnxruntime as ort
+    from onnx import TensorProto, helper, numpy_helper
+
+    from dtvd.export import quantize_int8
+
+    weights = numpy_helper.from_array(np.ones((16, 3, 3, 3), np.float32), "w")
+    conv = helper.make_node("Conv", ["images", "w"], ["y"], name="/model.0/conv/Conv", pads=[1, 1, 1, 1])
+    act = helper.make_node("Relu", ["y"], ["z"], name="/model.1/act/Relu")
+    images = helper.make_tensor_value_info("images", TensorProto.FLOAT, [1, 3, 32, 32])
+    out = helper.make_tensor_value_info("z", TensorProto.FLOAT, [1, 16, 32, 32])
+    model = helper.make_model(
+        helper.make_graph([conv, act], "g", [images], [out], [weights]), opset_imports=[helper.make_opsetid("", 17)]
+    )
+    model.ir_version = 8
+    onnx.save(model, tmp_path / "m.onnx")
+    (tmp_path / "images").mkdir()
+    cv2.imwrite(str(tmp_path / "images" / "white.png"), np.full((32, 32, 3), 255, np.uint8))
+    (tmp_path / "data.yaml").write_text(f"path: {tmp_path.as_posix()}\ntrain: images\nval: images\nnames: [car]\n")
+    int8 = quantize_int8(tmp_path / "m.onnx", str(tmp_path / "data.yaml"), 1, 32)
+    x = {"images": np.ones((1, 3, 32, 32), np.float32)}
+    y = ort.InferenceSession(str(int8), providers=["CPUExecutionProvider"]).run(None, x)[0]
+    assert abs(y[0, 0, 16, 16] - 27) < 0.5  # nine white pixels of three channels, all weights 1

@@ -10,7 +10,8 @@
 
 Quantization choices (documented for the thesis):
 
-* Static post-training quantization, QDQ format, per-channel symmetric INT8 weights, UINT8 activations,
+* Static post-training quantization, QDQ format, per-channel symmetric INT8 weights limited to 7 bits (two 8-bit
+  products can overflow on x86 CPUs without VNNI, such as small PCs), UINT8 activations,
   calibration on ``--calib-n`` training images (letterboxed exactly like inference).
 * The box-decoding tail of the Detect head (DFL softmax, anchors, concat) stays FP32: it outputs pixel
   coordinates up to ``imgsz`` that do not fit 8 bits.
@@ -71,6 +72,7 @@ def quantize_int8(
     imgsz: int = 640,
     keep_inserted_fp32: bool = True,
     split: str = "train",
+    calib_method: str = "MinMax",
 ) -> Path:
     import onnx
     from onnxruntime.quantization import CalibrationMethod, QuantFormat, QuantType, quantize_static
@@ -115,9 +117,11 @@ def quantize_int8(
         _CalibReader(imgs, imgsz, input_name),
         quant_format=QuantFormat.QDQ,
         per_channel=True,
+        reduce_range=True,  # 7-bit weights: without VNNI, 8-bit ones overflow in the 16-bit sums
         activation_type=QuantType.QUInt8,
         weight_type=QuantType.QInt8,
-        calibrate_method=CalibrationMethod.MinMax,
+        calibrate_method=CalibrationMethod[calib_method],
+        extra_options={"CalibMaxIntermediateOutputs": 10},  # histogram methods keep every activation until then
         nodes_to_exclude=exclude,
     )
     # copy Ultralytics metadata (names, stride, imgsz, task) so the INT8 model loads with YOLO()/AutoBackend
@@ -168,6 +172,8 @@ def main():
     ap.add_argument("--int8", action="store_true", help="also produce a static INT8 model")
     ap.add_argument("--calib-data", help="data.yaml for calibration (train split) and --eval")
     ap.add_argument("--calib-n", type=int, default=200)
+    ap.add_argument("--calib-method", default="MinMax", choices=["MinMax", "Percentile", "Entropy"],
+                    help="how activation ranges are set; choose it on val, not on the split that is reported")  # fmt: skip
     ap.add_argument("--full-int8", action="store_true", help="hybrids: one more INT8 model, with the blocks in INT8 too")
     ap.add_argument("--int8-sizes", nargs="*", type=int, default=[], help="compare the INT8 models at these sizes too")
     ap.add_argument("--eval", action="store_true", help="compare accuracy + latency of .pt / ONNX FP32 / INT8")
@@ -187,12 +193,14 @@ def main():
                 files += [(str(w), "PyTorch FP32"), (str(fp32), "ONNX FP32")]
             if a.int8:
                 hybrid = has_inserted_blocks(fp32)
-                int8 = quantize_int8(fp32, a.calib_data, a.calib_n, imgsz, True)
+                int8 = quantize_int8(fp32, a.calib_data, a.calib_n, imgsz, True, calib_method=a.calib_method)
                 files.append((str(int8), "ONNX INT8, blocks FP32" if hybrid else "ONNX INT8"))
                 if hybrid and a.full_int8:
-                    files.append((str(quantize_int8(fp32, a.calib_data, a.calib_n, imgsz, False)), "ONNX INT8"))
+                    int8 = quantize_int8(fp32, a.calib_data, a.calib_n, imgsz, False, calib_method=a.calib_method)
+                    files.append((str(int8), "ONNX INT8"))
         if a.eval:
-            rows += compare(files, a.calib_data, a.split, imgsz, a.threads)
+            new = compare(files, a.calib_data, a.split, imgsz, a.threads)
+            rows += [r | {"calib_method": a.calib_method} if "INT8" in r["format"] else r for r in new]
             if a.out:  # after every size, so that a cut run keeps what it has
                 Path(a.out).parent.mkdir(parents=True, exist_ok=True)
                 Path(a.out).write_text(json.dumps(rows, indent=2))

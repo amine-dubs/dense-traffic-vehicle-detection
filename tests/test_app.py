@@ -38,3 +38,9 @@ def test_flow_meter_window():
     fm = FlowMeter(window_s=60)
     assert fm.update(3, 30.0) == 6.0  # 3 vehicles in the first 30 s -> 6 / min
     assert fm.update(0, 100.0) == 0.0  # window moved past them
+
+
+def test_flow_meter_does_not_extrapolate_from_the_first_seconds():
+    """One vehicle in the first half second is not 120 vehicles per minute."""
+    assert FlowMeter(window_s=60).update(1, 0.5) == 6.0  # counted over at least 10 s
+    assert FlowMeter(window_s=5).update(1, 0.5) == 12.0  # a shorter window is its own minimum

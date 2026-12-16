@@ -54,6 +54,11 @@ class Sample:
     array: np.ndarray | None = None  # BGR image if it must be written from memory
 
 
+def read_image_list(f: Path) -> list[Path]:
+    """Image paths of a split file, one per line (paths may contain spaces)."""
+    return [Path(x) for x in f.read_text().splitlines() if x.strip()]
+
+
 def image_size(path: Path) -> tuple[int, int]:
     with Image.open(path) as im:
         return im.size  # (w, h)

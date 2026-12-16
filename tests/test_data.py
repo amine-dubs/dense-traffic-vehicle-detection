@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 import yaml
 
-from dtvd.data import bdd100k, uadetrac, visdrone
+from dtvd.data import bdd100k, coco, uadetrac, visdrone
+from dtvd.data.subset import make_subset
 from dtvd.eval.corruptions import CORRUPTIONS, corrupt
 
 
@@ -174,6 +175,46 @@ def test_bdd100k(tmp_path):
     assert [r[0] for r in _labels(out, "val", "x")] == ["0", "4"]  # car, motorcycle (alias of motor)
     assert (out / "splits" / "val_weather_rainy.txt").exists()
     assert (out / "splits" / "val_timeofday_night.txt").exists()
+
+
+def test_coco_split_by_split_keeps_the_statistics_of_both(tmp_path):
+    for split, n in (("train", 3), ("val", 2)):
+        boxes = [{"image_id": i, "category_id": 1, "bbox": [10, 10, 20, 20]} for i in range(n)]
+        files = [{"id": i, "file_name": f"{split}{i}.jpg", "width": 200, "height": 100} for i in range(n)]
+        for f in files:
+            _img(tmp_path / split / f["file_name"])
+        d = {"images": files, "annotations": boxes, "categories": [{"id": 1, "name": "car"}]}
+        (tmp_path / f"{split}.json").write_text(json.dumps(d))
+        coco.convert(
+            out=tmp_path / "out", json_path=str(tmp_path / f"{split}.json"), images=str(tmp_path / split), split=split
+        )
+    stats = json.loads((tmp_path / "out" / "stats.json").read_text())["splits"]
+    assert {s: (v["images"], v["boxes"]) for s, v in stats.items()} == {"train": (3, 3), "val": (2, 2)}
+
+
+def test_subset_of_a_list_with_spaces_and_without_symlinks(monkeypatch, tmp_path):
+    """Windows without developer mode refuses symlinks, and image lists hold paths of "Vehicle detection"."""
+
+    def refused(*a, **k):
+        raise OSError(1314, "a required privilege is not held by the client")
+
+    monkeypatch.setattr(Path, "symlink_to", refused)
+    root = tmp_path / "Vehicle detection" / "ds"
+    images = [root / "images" / "val" / f"{i}.jpg" for i in range(3)]
+    for f in images:
+        _img(f)
+        lbl = root / "labels" / "val" / f"{f.stem}.txt"
+        lbl.parent.mkdir(parents=True, exist_ok=True)
+        lbl.write_text("0 0.5 0.5 0.1 0.1\n")
+    (root / "meta").mkdir()
+    (root / "meta" / "val_boxes.csv").write_text("image,box,occ_level\n0,0,none\n")
+    (root / "val.txt").write_text("\n".join(map(str, images)) + "\n")
+    (root / "data.yaml").write_text(yaml.safe_dump({"path": str(root), "val": "val.txt", "names": {0: "car"}}))
+
+    data = make_subset(str(root / "data.yaml"), str(tmp_path / "mini"), train=2, val=1, source_split="val")
+
+    assert len(list((data.parent / "images").rglob("*.jpg"))) == len(list((data.parent / "labels").rglob("*.txt"))) == 3
+    assert (data.parent / "meta" / "val_boxes.csv").read_text().startswith("image,box")
 
 
 def test_corruptions_deterministic():

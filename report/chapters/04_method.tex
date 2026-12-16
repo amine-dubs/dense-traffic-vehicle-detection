@@ -28,8 +28,9 @@ length $Q$:
   \item inside a chunk, this quadratic form is evaluated with matrix multiplications;
   \item between chunks, only the $L/Q$ chunk states are propagated.
 \end{itemize}
-The cost is $O(L\,Q)$ instead of $O(L^2)$. Our implementation is pure PyTorch, so it runs on CPU and exports to
-ONNX. All scan directions are batched together; $Q=32$ and head dimension 64 were selected by CPU benchmarks.
+The cost is $O(L\,Q + (L/Q)^2)$ instead of $O(L^2)$. It is close to linear at our input sizes: from 640 to 1280 pixels
+the number of tokens grows 4 times and the GFLOPs of the inserted blocks 4.5 times. Our implementation is pure PyTorch, so
+it runs on CPU and exports to ONNX. All scan directions are batched together; $Q=32$ and head dimension 64 were selected by CPU benchmarks.
 \todo{Algorithm box; cite the reference recurrence used in the unit tests.}
 
 \paragraph{2-D scanning.} Feature maps are flattened along $K\in\{2,4\}$ scan orders (rows and columns, forward and

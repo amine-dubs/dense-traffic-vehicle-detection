@@ -22,7 +22,7 @@ from pathlib import Path
 
 import yaml
 
-from .common import link_or_copy
+from .common import link_or_copy, read_image_list
 
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
 
@@ -30,7 +30,7 @@ IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
 def _images(root: Path, rel: str) -> list[Path]:
     p = root / rel
     if p.suffix == ".txt":
-        return [Path(x) for x in p.read_text().split()]
+        return read_image_list(p)
     return sorted(q for q in p.rglob("*") if q.suffix.lower() in IMG_EXT)
 
 
@@ -73,7 +73,10 @@ def make_subset(
             if lbl.exists():
                 link_or_copy(lbl, out / "labels" / split / lbl.name)
     if (root / "meta").exists():  # per-box metadata (occlusion) is keyed by image stem -> reusable as is
-        (out / "meta").symlink_to((root / "meta").resolve(), target_is_directory=True)
+        try:
+            (out / "meta").symlink_to((root / "meta").resolve(), target_is_directory=True)
+        except OSError:  # Windows without the right to create symlinks
+            shutil.copytree(root / "meta", out / "meta")
     val_dir = "images/train" if overfit else "images/val"  # overfit test: validate on the training images
     new = {"path": str(out.resolve()), "train": "images/train", "val": val_dir, "names": cfg["names"]}
     (out / "data.yaml").write_text(yaml.safe_dump(new, sort_keys=False))

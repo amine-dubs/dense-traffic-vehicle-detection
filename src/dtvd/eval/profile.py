@@ -20,18 +20,24 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import resource
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
+import psutil
 import torch
 
 
 def _peak_rss_mb() -> float:
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024  # Linux: KB
+    """Peak resident memory of this process."""
+    if os.name == "nt":
+        return psutil.Process().memory_info().peak_wset / 2**20
+    import resource  # not available on Windows
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / (2**20 if sys.platform == "darwin" else 1024)  # macOS counts bytes, Linux KB
 
 
 def load_torch_model(model: str, nc: int | None = None):

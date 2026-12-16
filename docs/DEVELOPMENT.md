@@ -4,7 +4,7 @@ Current state and next steps: `docs/CONTINUE.md`. Task list: `PLAN.md`. Project 
 
 ## Project
 Final-year (PFE) startup project: *Advanced Deep Learning Models for Real-Time Vehicle Detection in Dense
-Urban Traffic*. Python package `dtvd` (in `src/dtvd`): hybrid YOLO detectors with linear-cost global context
+Urban Traffic*. Python package `dtvd` (in `src/dtvd`): hybrid YOLO detectors with low-cost global context
 (`SS2D` selective state space model, `LinearAttention2D`, `GCBlock`, ECA/SE/CBAM), PEFT (LoRA), INT8
 quantization, COCO/efficiency/robustness evaluation on VisDrone, UA-DETRAC, BDD100K and AI City.
 No local GPU. Development happens on CPU, training on Kaggle/Colab (`notebooks/`), and a dedicated GPU may come later.

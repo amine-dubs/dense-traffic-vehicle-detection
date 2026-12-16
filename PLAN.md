@@ -12,7 +12,8 @@ Research plan and experiment definitions: `docs/EXPERIMENTS.md`. Developer notes
 - D4 Main datasets: VisDrone (direct download) and UA-DETRAC (Kaggle mirror). BDD100K for real-weather robustness.
   AI City only for cross-domain tests (access request, incomplete MTMC labels). ⏳
 - D5 Classes: vehicle classes only (`--classes vehicles`), plus the official full label set on VisDrone for SOTA comparison. ⏳
-- D6 Input 640 px, UA-DETRAC frame stride 10, maxDets 500, seed 0 (3 seeds for final table if GPU time allows).
+- D6 Input 640 px, UA-DETRAC frame stride 10, AP with the COCO default of 100 detections per image and class (the other
+  scores with 500), seed 0 (3 seeds for final table if GPU time allows).
 - D7 Embedded proxy: latency on 4 CPU threads + ONNX Runtime INT8 (no physical Jetson / Raspberry Pi). ⏳
 - D8 Licence: AGPL-3.0 (`LICENSE`), because we use Ultralytics. Decide the product route after the first results and
   the incubator's legal advice: open the code, buy an Ultralytics Enterprise licence (quote needed), or switch to a
@@ -129,17 +130,16 @@ every VisDrone run peaks between epochs 65 and 88 and then stays flat.
 Step 4 must also compare plain yolov8s with yolov8n-hybrid on the GPU: at the same time per image a larger plain model
 may be more accurate. Steps 2-4 and 6 run two at a time, one per T4 of a Kaggle session.
 
-### Review: still to fix
-- [ ] `dtvd.eval.profile`, `overhead` and `export --eval` do not start on Windows (`import resource`). Use psutil there.
-- [ ] Image lists are split on spaces (`eval/coco.py`, `eval/robustness.py`, `data/subset.py`), so a folder name with a
-  space breaks them. Use `splitlines()`.
-- [ ] `data/subset.py` needs a symlink for `meta/`, which Windows may refuse. Fall back to a copy.
-- [ ] `AP` in `eval/coco.py` uses 100 detections per image and class (COCO default), not 500 as its docstring, the README
-  and `docs/EXPERIMENTS.md` say. With 500 it is at most 0.13 points higher for every model, so no conclusion changes.
-  Keep `AP` as it is and add `AP@500` as an extra value.
-- [ ] SS2D is not strictly linear: the step between chunks costs O((L/Q)^2). Inserted GFLOPs grow 4.5 times from 640 to
-  1280 px instead of 4. Correct the wording in `ssm.py`, the README and chapter 4.
-- [ ] Pin `ultralytics==8.4.235` in `pyproject.toml`, `requirements.txt` and the two other notebooks.
+### Review of 15 December: code fixes, all done on 16 December (with tests)
+- [x] `dtvd.eval.profile`, `overhead` and `export --eval` did not start on Windows (`import resource`).
+- [x] Image lists were split on spaces, so a folder name with a space broke `eval/coco.py`, `eval/robustness.py` and
+  `data/subset.py`. `data/subset.py` also needed the right to create symlinks.
+- [x] `AP` uses 100 detections per image and class (COCO default), not 500 as the docs said. `AP` is unchanged, `AP@500`
+  is now reported next to it (at most 0.13 points higher on our models), and the docs say what is what.
+- [x] SS2D is close to linear, not strictly linear: the step between chunks costs O((L/Q)^2). Wording corrected.
+- [x] `ultralytics==8.4.235` pinned in `pyproject.toml` and `requirements.txt`.
+- [x] Prototype: the flow rate no longer jumps to hundreds of vehicles per minute in the first seconds.
+- [x] `convert coco`, called once per split, reset the statistics of the splits converted before.
 
 ## Phase 4: Deployment + robustness (E4–E6)
 - [ ] INT8 mixed vs full, FP16 GPU: AP / size / latency

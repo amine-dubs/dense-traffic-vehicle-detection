@@ -24,7 +24,6 @@ Review of 15 December 2026 (details in the log of `PLAN.md`):
 - Order of the next runs: (1) seeds, (2) UA-DETRAC, (3) the four single-mechanism models `yolov8n-eca`, `-gc`, `-linattn`
   and `-ssm` on VisDrone (contribution 1 needs them; about 8 GPU hours), (4) yolov8s against the hybrid on GPU and CPU,
   (5) INT8, LoRA and real weather. The state-of-the-art chapter needs no GPU and can be written now.
-- Still to fix in the code: see "Review: still to fix" in `PLAN.md`.
 
 ## Next: the two training jobs of Phase 3b (steps 2 and 3)
 **They have not been started.** They need a Kaggle account with a verified phone number (for the GPU and Internet access)

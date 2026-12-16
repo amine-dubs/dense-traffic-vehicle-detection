@@ -1,4 +1,4 @@
-"""2-D selective state space model (SSM) block for global context at linear cost.
+"""2-D selective state space model (SSM) block for global context at close to linear cost.
 
 The selective scan follows the *state space duality* (SSD) formulation of Mamba-2
 (Dao & Gu, ICML 2024): a scalar-decay-per-head SSM whose recurrence is computed chunk-wise
@@ -11,8 +11,11 @@ PyTorch, so it
 * exports to ONNX (CumSum / Einsum / Trilu) for quantization and edge runtimes.
 
 Images are flattened into token sequences along several scan directions (VMamba-style cross
-scan, Liu et al. 2024) so each position receives context from the whole image in O(H*W) time,
-which is what disambiguates heavily occluded vehicles in dense scenes.
+scan, Liu et al. 2024) so each position receives context from the whole image.
+
+Cost for L = H*W tokens and chunks of Q tokens: O(L*Q) inside the chunks plus O((L/Q)^2) between the chunk states.
+The second term is small at our input sizes: from 640 to 1280 px (4 times the tokens) the GFLOPs of the blocks of
+``yolov8n-hybrid`` grow 4.5 times. For much longer sequences, use a larger chunk.
 """
 
 from __future__ import annotations
@@ -55,7 +58,7 @@ def ssd_scan_bhlp(x: torch.Tensor, a: torch.Tensor, b: torch.Tensor, c: torch.Te
         a: (B, H, L) log-decays (A * dt, must be <= 0).
         b: (B, L, N) input projections (shared across heads).
         c: (B, L, N) output projections (shared across heads).
-        chunk: chunk length; cost is O(L * chunk) instead of O(L^2).
+        chunk: chunk length; cost is O(L * chunk + (L / chunk)^2) instead of O(L^2).
 
     Returns:
         y: (B, H, L, P)

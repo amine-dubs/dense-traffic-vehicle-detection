@@ -26,7 +26,7 @@ import pandas as pd
 import yaml
 from tqdm import tqdm
 
-from ..data.common import link_or_copy
+from ..data.common import link_or_copy, read_image_list
 from ..models.builder import REPO_ROOT
 from .coco import evaluate, label_path, split_images
 from .corruptions import CORRUPTIONS, WEATHER, corrupt
@@ -94,7 +94,7 @@ def main():
     if not a.no_real:
         root = Path(cfg.get("path", Path(a.data).parent))
         for f in sorted((root / "splits").glob(f"{a.split}_*.txt")) if (root / "splits").exists() else []:
-            real = [Path(x) for x in f.read_text().split()]
+            real = read_image_list(f)
             if real:
                 conditions.append((f"real:{f.stem[len(a.split) + 1:]}", 0, real))
 

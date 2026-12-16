@@ -41,9 +41,15 @@ def convert(
         p = Path(images) / im["file_name"]
         if p.exists():
             writer.add(Sample(split, p, Path(im["file_name"]).stem, im["width"], im["height"], anns[im["id"]]))
-    # keep splits converted in earlier calls in data.yaml
+    # keep the splits converted in earlier calls, in data.yaml and in the statistics
     out = Path(out)
+    stats = out / "stats.json"
+    earlier = json.loads(stats.read_text())["splits"] if stats.exists() else {}
     for s in ("train", "val", "test"):
         if s != split and (out / "images" / s).exists():
             writer.n_images[s] += 0
-    return writer.finish()
+    data = writer.finish()
+    new = json.loads(stats.read_text())
+    new["splits"].update({s: v for s, v in earlier.items() if s != split and s in new["splits"]})
+    stats.write_text(json.dumps(new, indent=2))
+    return data

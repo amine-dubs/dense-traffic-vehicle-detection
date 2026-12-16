@@ -2,7 +2,9 @@
 
 Reports, for a trained model (.pt, or .onnx incl. INT8) on a YOLO-format split:
 
-* AP@[.5:.95], AP50, AP75, AR — with ``maxDets = 500`` (dense scenes; VisDrone protocol)
+* AP@[.5:.95] with up to 100 detections per image and class (the COCO default), and ``AP@500`` with up to 500
+  (dense scenes; VisDrone protocol). All the values below use up to 500.
+* AP50, AP75, AR
 * AP_small / AP_medium / AP_large (COCO area ranges, original image pixels)
 * per-class AP
 * AP per **occlusion level** (none / partial / heavy) when the converter stored occlusion metadata
@@ -29,6 +31,8 @@ from PIL import Image
 from pycocotools.coco import COCO
 from pycocotools.cocoeval import COCOeval
 
+from ..data.common import read_image_list
+
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
 MAX_DETS = [1, 100, 500]
 
@@ -38,7 +42,7 @@ def split_images(data: str | Path, split: str = "val") -> list[Path]:
     root = Path(cfg.get("path", Path(data).parent))
     entry = root / cfg[split] if not Path(cfg[split]).is_absolute() else Path(cfg[split])
     if entry.suffix == ".txt":
-        return [Path(x) for x in entry.read_text().split()]
+        return read_image_list(entry)
     return sorted(p for p in entry.rglob("*") if p.suffix.lower() in IMG_EXT)
 
 
@@ -162,8 +166,10 @@ def coco_metrics(gt_dict: dict, dets: list[dict]) -> dict:
         return {"AP": 0.0, "note": "no detections"}
     e = _run(gt, dt)
     s = e.stats
+    prec = e.eval["precision"][:, :, :, 0, -1]  # [T, R, K, A, M]: area=all, maxDets=last
     res = {
-        "AP": s[0],
+        "AP": s[0],  # pycocotools takes 100 detections per image and class here, whatever params.maxDets says
+        f"AP@{MAX_DETS[-1]}": float(np.mean(prec[prec > -1])) if (prec > -1).any() else None,
         "AP50": s[1],
         "AP75": s[2],
         "AP_small": s[3],
@@ -172,8 +178,6 @@ def coco_metrics(gt_dict: dict, dets: list[dict]) -> dict:
         f"AR@{MAX_DETS[-1]}": s[8],
         "AR_small": s[9],
     }
-    # per-class AP (area=all, maxDets=last): precision[T, R, K, A, M]
-    prec = e.eval["precision"][:, :, :, 0, -1]
     res["per_class_AP"] = {}
     for ki, cid in enumerate(e.params.catIds):
         p = prec[:, :, ki]
@@ -223,7 +227,7 @@ def evaluate(
 
 
 def print_table(res: dict) -> None:
-    keys = ["AP", "AP50", "AP75", "AP_small", "AP_medium", "AP_large", f"AR@{MAX_DETS[-1]}"]
+    keys = ["AP", f"AP@{MAX_DETS[-1]}", "AP50", "AP75", "AP_small", "AP_medium", "AP_large", f"AR@{MAX_DETS[-1]}"]
     print(" | ".join(f"{k}={res.get(k, float('nan')):.4f}" for k in keys if k in res))
     if res.get("occlusion"):
         print(

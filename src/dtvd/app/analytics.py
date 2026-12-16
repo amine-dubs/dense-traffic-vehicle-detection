@@ -117,14 +117,19 @@ class DensityMeter:
 
 @dataclass
 class FlowMeter:
-    """Vehicles per minute crossing the line, over a sliding window (default 60 s of video time)."""
+    """Vehicles per minute crossing the line, over a sliding window (default 60 s of video time).
+
+    Until ``min_span_s`` seconds have passed, the count is divided by that span: one vehicle in the first half second
+    would otherwise read as 120 vehicles per minute.
+    """
 
     window_s: float = 60.0
+    min_span_s: float = 10.0
     times: deque = field(default_factory=deque)
 
     def update(self, n_new: int, t: float) -> float:
         self.times.extend([t] * n_new)
         while self.times and self.times[0] < t - self.window_s:
             self.times.popleft()
-        span = min(max(t, 1e-6), self.window_s)
+        span = min(max(t, self.min_span_s), self.window_s)
         return 60.0 * len(self.times) / span

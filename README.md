@@ -1,7 +1,7 @@
 # Advanced Deep Learning Models for Real-Time Vehicle Detection in Dense Urban Traffic
 
 Final-year (PFE) startup project. `dtvd` is a reproducible pipeline that combines **lightweight YOLO
-detectors** with **linear-cost global-context modules** (2-D selective state space models, efficient
+detectors** with **low-cost global-context modules** (2-D selective state space models, efficient
 attention, context-aware channel modules). It adds **parameter-efficient fine-tuning**, **INT8
 quantization** and **multi-metric + robustness evaluation** on dense-traffic benchmarks (VisDrone,
 UA-DETRAC, BDD100K, AI City Challenge).
@@ -41,7 +41,7 @@ image ─► YOLO backbone ─► [SS2D ×4-dir scan] ─► FPN/PAN neck ─►
 
 | Module (`src/dtvd/models/modules`) | Idea | Cost |
 |---|---|---|
-| `SS2D` | 2-D selective SSM: Mamba-2 SSD core, chunked scan in pure PyTorch (CPU + ONNX friendly), VMamba-style multi-direction cross scan | O(HW) |
+| `SS2D` | 2-D selective SSM: Mamba-2 SSD core, chunked scan in pure PyTorch (CPU + ONNX friendly), VMamba-style multi-direction cross scan | O(L·Q + (L/Q)²), L = HW tokens, chunks of Q = 32: close to linear at our sizes |
 | `LinearAttention2D` | ReLU linear attention (EfficientViT-style) + depthwise token aggregation | O(HW·d²) |
 | `GCBlock` | Global Context block: context-aware channel transform | O(HW) |
 | `SE`, `ECA`, `CBAM` | channel / spatial recalibration baselines | ≈0 |
@@ -65,7 +65,10 @@ PEFT modes (`dtvd.models.peft`): `none`, `freeze_backbone`, or `lora`. LoRA for 
 | `yolov8n-hybrid-g001` | proposed, residual gates started at 0.01 instead of 0 |
 | `yolov8n-hybrid-groups`, `-groups-lr3`, `-groups-lr10` | proposed, inserted blocks in optimizer groups of their own (no weight decay and no Muon on gates and SSM rates; ×1, ×3 or ×10 learning rate) |
 | `yolov8n-hybrid-lora` | proposed + LoRA PEFT (≈12 % trainable parameters) |
-| `yolov8n-p2-hybrid` | extra stride-4 head for tiny vehicles |
+| `yolov8n-hybrid-core` | proposed without the GCBlocks on P4 and P5, which the trained hybrid does not use |
+| `yolov8n-hybrid-on-trained` | blocks added to an already trained yolov8n, only the blocks train |
+| `yolov8n-p2`, `yolov8n-p2-hybrid` | extra stride-4 head for tiny vehicles, plain and with the blocks |
+| `yolov8s`, `yolov8s-hybrid-core` | next model size up, plain and with the blocks |
 | `yolo11n-hybrid` | hybrid modules on YOLO11n |
 
 Reference cost at 640×640, 7 classes. Params and GFLOPs come from `dtvd.eval.profile`. The latency overhead
@@ -128,7 +131,7 @@ comparison with published results), `vehicles`, or `single`. Ignored regions are
 python -m dtvd.train --model configs/models/yolov8n-hybrid.yaml --data data/processed/visdrone/data.yaml \
     --exp configs/experiments/gpu_t4.yaml
 
-# accuracy: AP, AP50, AP75, AP_S/M/L, per-class AP, AP per occlusion level (maxDets=500)
+# accuracy: AP (100 detections per image and class, COCO default), AP@500, AP50, AP75, AP_S/M/L, per class, per occlusion level
 python -m dtvd.eval.coco --model runs/visdrone/yolov8n-hybrid/weights/best.pt --data data/processed/visdrone/data.yaml
 
 # efficiency: params, GFLOPs (incl. SSM/attention matmuls), latency/FPS, memory, edge emulation

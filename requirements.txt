@@ -2,7 +2,7 @@
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 torch>=2.1
 torchvision
-ultralytics>=8.3.0
+ultralytics==8.4.235  # the version of every run in results/
 numpy
 opencv-python
 pillow

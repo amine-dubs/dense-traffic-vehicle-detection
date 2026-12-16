@@ -7,7 +7,8 @@ by `python -m dtvd.report`.
 **Protocol (all experiments)**
 
 * Input 640×640, seed 0, `deterministic: true`, COCO-pretrained initialisation unless stated.
-* Accuracy: COCO AP@[.5:.95], AP50, AP75, AP_S/M/L, with maxDets = 500 for dense scenes.
+* Accuracy: COCO AP@[.5:.95] with up to 100 detections per image and class (COCO default). AP@500, AP50, AP75 and
+  AP_S/M/L with up to 500, for dense scenes.
   Also per-class AP and AP per occlusion level (none, partial, heavy).
 * Efficiency: params, GFLOPs (operator-level FlopCounter), latency/FPS at batch 1 (GPU FP32/FP16;
   CPU 4 threads FP32; ONNX Runtime FP32/INT8), peak memory, model size.

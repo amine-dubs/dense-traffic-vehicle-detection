@@ -170,6 +170,7 @@ def _model_lane(models, gpu, sizes):
     ("step", "lanes"),
     [
         ("ablations", (["yolov8n-eca", "yolov8n-gc"], ["yolov8n-linattn", "yolov8n-ssm"])),
+        ("peft", (["yolov8n-hybrid-lora"], ["yolov8n-hybrid-freeze"])),
         ("yolov8s", (["yolov8s"], ["yolov8s-hybrid-core"])),
     ],
 )

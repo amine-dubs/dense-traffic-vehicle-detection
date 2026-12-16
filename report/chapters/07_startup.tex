@@ -1,39 +1,118 @@
 \chapter{Startup project}\label{ch:startup}
-\todo{If your PFE follows the ``Diplôme -- Startup'' track, check the required structure with your incubator /
-supervisor (business model canvas, prototype, market study). Sections below are a starting outline.}
+This chapter presents the product we want to build from this work: software that counts vehicles and measures how crowded
+a road is, using cameras the client already has. The prices and the growth figures below are our own assumptions. We say so
+each time, and they have to be checked with a first client.
 
 \section{Problem and value proposition}
-\todo{Who suffers from the problem (municipalities, road operators, transport companies, parking operators), current
-solutions, what the product does better (accuracy in dense scenes, runs on cheap hardware, privacy: on-premise).}
+Traffic police, municipalities and road operators need to know how many vehicles use a road and how crowded it is. They
+may have the cameras but not the numbers. Crowded scenes are hard for a small detector. Even after training on this kind of
+image, yolov8n has an average recall of only 0.15 on the small vehicles of VisDrone test-dev at 640 pixels
+(Chapter~\ref{ch:experiments}).
+
+Our product runs on a small computer next to the cameras, inside the client's network. It detects, tracks and counts the
+vehicles and writes the counts, the density and the flow. The video stays on site and only numbers leave it. It does not
+read number plates or faces. Three things matter for the client:
+\begin{itemize}
+  \item no new cameras, no cloud and no Internet connection;
+  \item an ordinary four-core computer is enough, without a GPU;
+  \item installation and support are local.
+\end{itemize}
+
+The first point matters because of a new local rule. According to the press, a text of the Algerian data protection
+authority dated 4 March 2026 forbids connecting the video surveillance systems of public bodies to the
+Internet~\cite{ae2026anpdp}. A product that needs a cloud could therefore not be sold to them. The article is about
+cameras at work, so we still have to ask a lawyer how the text applies to traffic cameras.
 
 \section{Market and competition}
-\todo{Market size with sources; competitors (international and local); positioning.}
+Algeria had 6\,418\,212 vehicles at the end of 2018, 1\,689\,242 of them in Algiers~\cite{ae2020parc}, and more than 7
+million are reported in 2026~\cite{ae2026parc}. In April 2024 the authorities presented a project to add 5\,592
+surveillance cameras in Algiers to the 1\,837 already working, and said that a pilot of intelligent traffic lights at 22
+points was successful~\cite{ae2024cameras}. This shows that the cameras and the interest exist. It does not tell us how
+many cameras could use our product, and we found no public figure for that, so we do not give a market size.
+
+Companies abroad already sell this kind of product. GoodVision (United Kingdom and Czech Republic) analyses live streams
+of existing cameras, on the camera, on a roadside device or on a server with an NVIDIA GPU~\cite{goodvision}. DataFromSky
+sells an outdoor box with an NVIDIA processor that connects to existing IP cameras and analyses the video on
+site~\cite{datafromsky}. So keeping the video on site is not new. Our difference is narrower: an ordinary
+computer without a GPU, a price in dinars, and a team in the country that installs and repairs the system. We found no
+public price for these products and have not tested them, so we cannot compare accuracy or cost yet.
+
+Public tenders can also favour local products. The public procurement code of 2010 gave products of Algerian origin a
+25\,\% preference margin~\cite{cms2011preference}. The procurement law has changed since then, so the present rate and
+whether software qualifies must be checked.
 
 \section{Business Model Canvas}
 \begin{table}[htbp]\centering\small
 \caption{Business Model Canvas.}\label{tab:bmc}
-\begin{tabular}{p{0.3\linewidth}p{0.62\linewidth}}
+\begin{tabular}{p{0.25\linewidth}p{0.67\linewidth}}
 \toprule
-Customer segments & \todo{}\\
-Value propositions & \todo{}\\
-Channels & \todo{}\\
-Customer relationships & \todo{}\\
-Revenue streams & \todo{e.g. per-camera subscription, on-premise licence, analytics reports}\\
-Key resources & \todo{}\\
-Key activities & \todo{}\\
-Key partners & \todo{camera integrators, municipalities, universities}\\
-Cost structure & \todo{}\\
+Customer segments & Traffic police and road safety services first. Then municipalities and wilaya traffic departments,
+motorway operators, transport companies, car parks, campuses and industrial sites.\\
+Value propositions & Vehicle counts, density and flow from existing cameras. The video stays on site. No cloud fee.
+Local installation and support.\\
+Channels & Direct contact with public bodies, public tenders, camera installers, the university incubator.\\
+Customer relationships & A pilot on one site, then a yearly contract with installation, updates and support.\\
+Revenue streams & Yearly licence per camera. Paid installation and support.\\
+Key resources & The detection and tracking software, the trained models, the team.\\
+Key activities & Training and testing models, installation, support, adapting to each site.\\
+Key partners & Incubator of USTO-MB, camera installers, computer resellers, a first pilot client.\\
+Cost structure & Salaries first, then the small computers. Possibly a licence for the detection library.\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Product roadmap}
-\todo{MVP (this prototype) $\rightarrow$ pilot with one site $\rightarrow$ dashboard / API $\rightarrow$ edge device.}
+The prototype of Chapter~\ref{ch:deployment} already counts vehicles and writes its results to files. The next steps are:
+\begin{enumerate}
+  \item a pilot on one site with real video, where we compare our counts with counts made by hand;
+  \item a screen that shows the numbers on site, an installer and a way to update the software without the Internet;
+  \item one model per kind of computer: a light model for a mini PC, a more accurate one for an ordinary PC, and one for a PC
+        with a GPU;
+  \item traffic forecasts for a site, once several weeks of its own numbers have been stored.
+\end{enumerate}
 
-\section{Intellectual property and licensing}
-The pipeline builds on Ultralytics (AGPL-3.0). A commercial product distributing this code or its weights must
-either obtain an Ultralytics Enterprise licence or release its source under AGPL-3.0.
-\todo{Decide the licensing strategy; list other dependencies' licences.}
+\section{Licences}
+Ultralytics is free under AGPL-3.0, and its licence page says that the trained models fall under the same licence and that
+putting them inside a device needs a paid Enterprise licence~\cite{ultralyticslicense}. We have three options: publish our
+code and earn from installation and support, buy the licence (there is no public price, we asked for a quote), or move to a
+detector with a permissive licence and train again. ByteTrack and ONNX Runtime use the MIT licence and OpenCV uses
+Apache~2.0, so they are not a problem.
 
-\section{Financial plan and team}
-\todo{Costs (cloud GPU, hardware, salaries), pricing, break-even; team roles.}
+The datasets are a second question. The VisDrone and UA-DETRAC pages we read do not state a licence, and the terms of BDD100K
+allow use for education, research and non-profit work. Before selling a model trained on them we must ask the authors, or train the
+product on video collected with a client.
+
+\section{Costs and income}
+Table~\ref{tab:finance} gives a simple scenario. The equipment is a used four-core mini PC at about 37\,900~DZD, the middle of
+the local prices we found in December 2026. We count two cameras per computer. We assume a price of 100\,000~DZD per camera per
+year and a cost of 60\,000~DZD per person per month, with a team of two, two and three people. Cameras kept from the year
+before pay again, and computers are bought only for new cameras.
+
+\begin{table}[htbp]\centering\small
+\caption{Three-year scenario in million DZD. The number of cameras, the price and the salaries are assumptions.}
+\label{tab:finance}
+\begin{tabular}{lrrr}
+\toprule
+ & Year 1 & Year 2 & Year 3\\
+\midrule
+Cameras in use & 12 & 40 & 120\\
+of which new & 12 & 28 & 80\\
+Income & 1.20 & 4.00 & 12.00\\
+Equipment & 0.23 & 0.53 & 1.52\\
+Team & 1.44 & 1.44 & 2.16\\
+Result & $-0.47$ & 2.03 & 8.32\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In this scenario, 16 cameras pay for a team of two. The first year ends with a loss of 0.47 million DZD, which is the minimum
+we need to start. The main cost is people, not equipment. The scenario is optimistic: every camera pays for the full year,
+no client leaves, and taxes, customs and the price of a detector licence are not included.
+
+Two cameras per computer also depends on the speed of the detector on that computer, which we have not measured. The times in
+Chapters~\ref{ch:experiments} and~\ref{ch:deployment} come from cloud processors and differ from one session to the next.
+The first step of the pilot is therefore to time the model on the computer we plan to sell.
+
+\section{Team}
+The team is the two authors of this thesis, both final-year data science engineering students, supported by the incubator of
+USTO-MB. We still need help with sales to public bodies and with the legal questions above.

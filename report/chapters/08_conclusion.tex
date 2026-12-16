@@ -1,6 +1,23 @@
 \chapter{Conclusion and perspectives}\label{ch:conclusion}
-\todo{Summary of the contributions with the key numbers (from the generated tables).}
+We studied whether a small real-time detector finds more vehicles in dense traffic when it can use the whole image. We added
+state space blocks (SS2D), global context blocks (GC), channel attention and linear attention to YOLOv8n, kept the cost of
+each block low, and wrote them in plain PyTorch so that they run on a CPU and export to ONNX.
+
+On VisDrone the proposed hybrid reaches the AP of yolov8n on the validation images (22.1) and scores 0.4 to 0.6 points more on
+test-dev, depending on how its blocks were trained. It needs 10\,\% more parameters and runs at 83 instead of 124 images per
+second on a T4. The trained model does use the blocks, because removing them costs 1.8 points. But yolov8n learns to do
+almost as well without them. We expected the gain to come from hidden vehicles, and it does not.
+
+The input size has a larger effect. The same yolov8n goes from 18.2 to 22.7 AP on test-dev when the input grows from 640 to
+1024 pixels. On a GPU this costs almost no time, and the hybrid stays about 0.6 points ahead, at 24.0 for 1152 and
+1280 pixels. On a CPU the time is better spent on a larger input than on the blocks. A stride-4 output helps small vehicles
+but loses on large ones. Simulated rain, fog and night reduce all the models in the same way.
+
+Besides these results, the work gives a pipeline that repeats every step from the raw datasets to the tables of this report,
+and a prototype that counts vehicles and measures density and flow on a video.
 
 \section*{Perspectives}
-\todo{Training on a dedicated GPU with longer schedules and several seeds; real embedded hardware (Jetson, Raspberry Pi);
-optimised SSM kernels; synthetic data from a driving simulator (e.g. CARLA); multi-camera counting; product pilot.}
+The first thing to do is to repeat the main comparison with other random seeds, since a gain of half a point can come from
+chance. Then we would train at a larger input size and with a larger detector, and add rain, fog and night images to the
+training set. Beyond this thesis, the system has to be timed on the mini PC we plan to sell and tested on video from Algerian
+roads, where we can compare our counts with counts made by hand.

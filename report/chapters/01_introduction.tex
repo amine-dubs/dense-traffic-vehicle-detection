@@ -1,10 +1,15 @@
 \chapter{Introduction}\label{ch:intro}
 
 \section{Context and motivation}
-Road traffic keeps growing in Algerian and international cities, and traffic management increasingly relies on
-cameras: fixed CCTV, intersection cameras and drones. Automatic vehicle detection is the first building block of
-counting, density estimation, flow analysis and incident detection.
-\todo{Add local context (cities, existing systems, needs of road operators) with sources.}
+The number of vehicles in Algeria keeps growing. The national statistics office counted 6\,418\,212 at the end of 2018,
+and 1\,689\,242 of them, about one in four, were in Algiers~\cite{ae2020parc}. In 2026 the press reports more than 7
+million~\cite{ae2026parc}. Cities answer with cameras and better traffic lights. In April 2024 the authorities presented a
+project to add 5\,592 surveillance cameras in Algiers to the 1\,837 already in use, and reported a pilot of intelligent
+traffic lights at 22 points~\cite{ae2024cameras}.
+
+A camera only shows the road. To set a traffic light or plan roadworks, somebody has to turn the video into numbers: how many
+vehicles pass, how crowded the road is, how fast the situation changes. Automatic vehicle detection is the first step of all
+of these, and this thesis is about that step.
 
 \section{Problem statement}
 Dense urban scenes combine three difficulties for detectors:
@@ -39,14 +44,13 @@ limits real-time and embedded deployment. Real deployments must also stay accura
 \end{enumerate}
 
 \section{Compute constraints and methodology choices}
-The project had no dedicated GPU, so it was organised in three tiers:
+The project had no dedicated GPU, so we worked with:
 \begin{itemize}
   \item a CPU for development, tests and edge-device emulation;
-  \item free cloud GPUs (Kaggle, Colab) for training;
-  \item a dedicated GPU for final runs \todo{if obtained}.
+  \item free cloud GPUs (Kaggle) for training and for the GPU timings.
 \end{itemize}
 Adverse weather is \emph{simulated} by corrupting benchmark images, and complemented by real adverse-condition
-subsets. \todo{Confirm wording with the supervisor's agreement email.}
+subsets.
 
 \section{Outline}
 Chapter~\ref{ch:sota} reviews the state of the art and Chapter~\ref{ch:data} presents the datasets.

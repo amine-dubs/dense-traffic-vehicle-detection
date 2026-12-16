@@ -4,6 +4,7 @@
 #   scripts/run_phase3b.sh seeds      # yolov8n and yolov8n-hybrid on VisDrone with training seeds 1 and 2
 #   scripts/run_phase3b.sh uadetrac   # both on UA-DETRAC, 10 of the 60 training sequences held out as val
 #   scripts/run_phase3b.sh ablations  # yolov8n with one kind of block on VisDrone: eca, gc, linattn, ssm (seed 0)
+#   scripts/run_phase3b.sh peft       # the hybrid with LoRA and with a frozen backbone on VisDrone (seed 0)
 #   scripts/run_phase3b.sh yolov8s    # yolov8s and yolov8s-hybrid-core on VisDrone (seed 0), then all tier models timed
 #
 # Needs data/processed/visdrone with train, val and test-dev, or data/processed/uadetrac_val (--val-every 6).
@@ -85,8 +86,9 @@ JOB=$STEP
 case $STEP in  # the models of each GPU
     seeds | uadetrac) LANES=("yolov8n" "yolov8n-hybrid") ;;
     ablations) JOB=on_visdrone LANES=("yolov8n-eca yolov8n-gc" "yolov8n-linattn yolov8n-ssm") ;;
+    peft) JOB=on_visdrone LANES=("yolov8n-hybrid-lora" "yolov8n-hybrid-freeze") ;;
     yolov8s) JOB=on_visdrone LANES=("yolov8s" "yolov8s-hybrid-core") ;;
-    *) sed -n '2,13p' "$0"; exit 1 ;;
+    *) sed -n '2,14p' "$0"; exit 1 ;;
 esac
 lane() { local M; for M in $1; do "$JOB" "$M" > "logs/${STEP}_$M.log" 2>&1; done; }
 

@@ -218,3 +218,22 @@ def test_captions_name_the_dataset_and_the_split_not_the_folder():
     assert "VisDrone, 10-epoch pilot." in gates_table(gates, "pilot_visdrone")
     assert "on VisDrone." in gates_table(gates, "visdrone")  # training has no split
     assert "on my\\_data (" in main_table(df, "my_data")
+
+
+def test_dataset_table_uses_the_committed_statistics_when_the_data_is_not_here(tmp_path):
+    """A clone has no data/: results/<ds>/dataset_stats.json keeps the rows. Local data wins for the same dataset."""
+
+    def stats(name, boxes):
+        split = {"images": 100, "boxes": boxes, "boxes_per_image": boxes / 100, "per_class": {}, "per_scale": {"small": 1}}
+        return json.dumps({"dataset": name, "classes": ["car"], "splits": {"test": split}})
+
+    for ds, name, boxes in (("uadetrac", "UA-DETRAC", 1111), ("visdrone", "VisDrone", 2222)):
+        d = tmp_path / "results" / ds
+        d.mkdir(parents=True)
+        (d / "dataset_stats.json").write_text(stats(name, boxes))
+    local = tmp_path / "data" / "visdrone"
+    local.mkdir(parents=True)
+    (local / "stats.json").write_text(stats("VisDrone", 3333))
+    generate(tmp_path / "results", tmp_path / "data", tmp_path / "report")
+    table = (tmp_path / "report" / "tables" / "datasets.tex").read_text()
+    assert r"1\,111" in table and r"3\,333" in table and r"2\,222" not in table

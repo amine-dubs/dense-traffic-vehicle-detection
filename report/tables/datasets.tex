@@ -1,17 +1,17 @@
 \begin{table}[htbp]
 \centering\small
-\caption{Dataset statistics after conversion (7 classes: vehicles only; 10: official label set; small: box area $<32^2$ px).}
+\caption{Dataset statistics after conversion, vehicle classes only (small: box area $<32^2$ px).}
 \label{tab:datasets}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lrrrrrr}
 \toprule
 Dataset & Split & Classes & Images & Boxes & Boxes/img & Small (\%) \\
 \midrule
+UA-DETRAC & train & 4 & 8\,232 & 59\,170 & 7.2 & 11.5 \\
+UA-DETRAC & test & 4 & 5\,625 & 63\,184 & 11.2 & 4.5 \\
 VisDrone2019-DET & train & 7 & 6\,471 & 226\,328 & 35.0 & 49.3 \\
 VisDrone2019-DET & val & 7 & 548 & 23\,503 & 42.9 & 55.9 \\
 VisDrone2019-DET & test & 7 & 1\,610 & 46\,418 & 28.8 & 53.6 \\
-VisDrone2019-DET & train & 10 & 6\,471 & 343\,204 & 53.0 & 60.5 \\
-VisDrone2019-DET & val & 10 & 548 & 38\,759 & 70.7 & 68.6 \\
-VisDrone2019-DET & test & 10 & 1\,610 & 75\,102 & 46.6 & 67.7 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}

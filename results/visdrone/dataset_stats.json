@@ -1,0 +1,44 @@
+{
+  "dataset": "VisDrone2019-DET",
+  "classes": [
+    "car",
+    "van",
+    "truck",
+    "bus",
+    "motor",
+    "tricycle",
+    "awning-tricycle"
+  ],
+  "splits": {
+    "train": {
+      "images": 6471,
+      "boxes": 226328,
+      "boxes_per_image": 34.98,
+      "per_scale": {
+        "small": 111686,
+        "medium": 96190,
+        "large": 18452
+      }
+    },
+    "val": {
+      "images": 548,
+      "boxes": 23503,
+      "boxes_per_image": 42.89,
+      "per_scale": {
+        "small": 13145,
+        "medium": 9321,
+        "large": 1037
+      }
+    },
+    "test": {
+      "images": 1610,
+      "boxes": 46418,
+      "boxes_per_image": 28.83,
+      "per_scale": {
+        "small": 24878,
+        "medium": 19230,
+        "large": 2310
+      }
+    }
+  }
+}

@@ -28,15 +28,39 @@
 \todo{Acknowledgements.}
 
 \chapter*{Abstract}
-\todo{Write last (150--250 words): problem, approach (hybrid YOLO + linear-cost global context: SSM, efficient
-attention, context-aware channel modules), PEFT and quantization, datasets, main quantitative results (copy them
-from the generated tables), and the prototype.}
+Counting vehicles from a camera is hard when traffic is dense: the vehicles are small, they hide each other and their size
+changes a lot inside one image. Small detectors such as YOLO are fast, but they see the whole scene only indirectly. We study
+whether adding global context at low cost helps them. Our hybrid detector adds state space blocks and global context blocks to
+YOLOv8n. Each block starts with no effect, so training begins from the pretrained detector.
+
+We train on VisDrone and measure accuracy, speed and robustness to simulated rain, fog and night. On the VisDrone test
+images the hybrid scores 0.4 to 0.6 points of average precision above YOLOv8n, with one training run per model. On the
+validation images both reach 22.1. The gain does not come from hidden or small vehicles. The input size matters more: going
+from 640 to 1024 pixels raises YOLOv8n from 18.2 to 22.7 without new training. On a GPU the larger input is almost free and the
+hybrid stays ahead, while on a processor without a GPU the time is better spent on a larger input than on the added blocks.
+
+We also provide a pipeline that repeats every experiment on free cloud machines, and a prototype that tracks and counts
+vehicles and measures traffic density and flow on an ordinary computer.
 
 \noindent\textbf{Keywords:} vehicle detection, dense traffic, YOLO, state space models, Mamba, efficient attention,
 parameter-efficient fine-tuning, quantization, robustness.
 
 \chapter*{R\'esum\'e}
-\todo{French abstract (translation of the abstract).}
+Compter les v\'ehicules \`a partir d'une cam\'era est difficile quand le trafic est dense : les v\'ehicules sont petits, ils
+se cachent les uns les autres et leur taille varie beaucoup dans une m\^eme image. Les petits d\'etecteurs comme YOLO sont
+rapides, mais ils ne voient l'ensemble de la sc\`ene qu'indirectement. Nous \'etudions si l'ajout d'un contexte global \`a faible
+co\^ut les am\'eliore. Notre d\'etecteur hybride ajoute \`a YOLOv8n des blocs \`a espace d'\'etats et des blocs de contexte global.
+Au d\'epart, ces blocs n'ont aucun effet : l'entra\^inement commence donc \`a partir du d\'etecteur pr\'e-entra\^in\'e.
+
+Nous entra\^inons les mod\`eles sur VisDrone et mesurons la pr\'ecision, la vitesse et la robustesse \`a la pluie, au
+brouillard et \`a la nuit simul\'es. Sur les images de test de VisDrone, l'hybride d\'epasse YOLOv8n de 0,4 \`a 0,6 point de
+pr\'ecision moyenne, avec un seul entra\^inement par mod\`ele. Sur les images de validation, les deux atteignent 22,1. Le gain ne
+vient ni des v\'ehicules cach\'es ni des petits v\'ehicules. La taille de l'image compte davantage : passer de 640 \`a 1024 pixels
+fait monter YOLOv8n de 18,2 \`a 22,7 sans nouvel entra\^inement. Sur GPU, cette taille ne co\^ute presque rien et l'hybride
+reste devant. Sur un processeur sans GPU, il vaut mieux agrandir l'image que d'ajouter les blocs.
+
+Nous fournissons aussi une cha\^ine de traitement qui reproduit toutes les exp\'eriences sur des machines gratuites en ligne, et un
+prototype qui suit et compte les v\'ehicules et mesure la densit\'e et le d\'ebit du trafic sur un ordinateur ordinaire.
 
 % Arabic abstract: requires XeLaTeX + polyglossia (or insert it as a PDF page). See report/README.md.
 

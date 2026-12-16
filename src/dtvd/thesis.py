@@ -10,6 +10,7 @@ Writes ``report/tables/*.tex`` and ``report/figures/*.pdf``. Missing results pro
 
 Inputs (all produced by the pipeline):
     data/processed/<ds>/stats.json                 -> tables/datasets.tex
+    results/<ds>/dataset_stats.json                -> the same, for datasets converted on another machine
     results/<ds>/comparison.csv   (dtvd.report)    -> tables/main_<ds>.tex, tables/occlusion_<ds>.tex,
                                                       figures/pareto_<ds>.pdf
     results/<ds>/robustness.csv / _summary.csv     -> tables/robustness_<ds>.tex, figures/robustness_<ds>.pdf
@@ -148,16 +149,18 @@ def pending_figure(path: Path, caption: str, how: str) -> None:
 # ----------------------------------------------------------------------------------------------------------------------
 # tables
 # ----------------------------------------------------------------------------------------------------------------------
-def datasets_table(data_root: Path) -> str:
+def datasets_table(data_root: Path, results: Path) -> str:
     rows = []
-    for st in sorted(data_root.glob("*/stats.json")):
-        if any(t in st.parent.name for t in ("tiny", "mini", "overfit")):
-            continue
-        d = json.loads(st.read_text())
+    stats = [json.loads(f.read_text()) | {"folder": f.parent.name} for f in sorted(data_root.glob("*/stats.json"))]
+    stats = [d for d in stats if not any(t in d["folder"] for t in ("tiny", "mini", "overfit"))]
+    here = {d.get("dataset") for d in stats}
+    committed = [json.loads(f.read_text()) for f in sorted(results.glob("*/dataset_stats.json"))]
+    stats += [d for d in committed if d["dataset"] not in here]  # converted on another machine
+    for d in stats:
         order = {"train": 0, "val": 1, "test": 2}
         for split, s in sorted(d["splits"].items(), key=lambda kv: order.get(kv[0], 9)):
             n = max(s["boxes"], 1)
-            rows.append({"dataset": d.get("dataset") or st.parent.name, "split": split, "images": s["images"],
+            rows.append({"dataset": d.get("dataset") or d["folder"], "split": split, "images": s["images"],
                          "boxes": s["boxes"], "bpi": s["boxes_per_image"], "classes": len(d["classes"]),
                          "small": s["per_scale"].get("small", 0) / n})  # fmt: skip
     if not rows:
@@ -166,8 +169,7 @@ def datasets_table(data_root: Path) -> str:
     cols = [("dataset", "Dataset", "str", None), ("split", "Split", "str", None), ("classes", "Classes", "int", None),
             ("images", "Images", "int", None), ("boxes", "Boxes", "int", None), ("bpi", "Boxes/img", "f1", None),
             ("small", r"Small (\%)", "pct", None)]  # fmt: skip
-    return latex_table(df, cols, "Dataset statistics after conversion (7 classes: vehicles only; 10: official label set; "
-                       "small: box area $<32^2$ px).", "tab:datasets")  # fmt: skip
+    return latex_table(df, cols, "Dataset statistics after conversion, vehicle classes only (small: box area $<32^2$ px).", "tab:datasets")  # fmt: skip
 
 
 def main_table(df: pd.DataFrame, ds: str) -> str:
@@ -483,7 +485,7 @@ def generate(results: Path, data_root: Path, out: Path, datasets: list[str] | No
         (tdir / name).write_text(text)
         written.append(f"tables/{name}")
 
-    w("datasets.tex", datasets_table(data_root))
+    w("datasets.tex", datasets_table(data_root, results))
     ds_dirs = [d for d in sorted(results.iterdir()) if d.is_dir()] if results.exists() else []
     ds_dirs = [d for d in ds_dirs if not any(t in d.name for t in EXCLUDE)]  # never put smoke-test numbers in
     if datasets is not None:

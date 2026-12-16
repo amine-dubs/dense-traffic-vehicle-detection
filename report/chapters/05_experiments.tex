@@ -144,12 +144,35 @@ insertion point, P2 head. Generate with dtvd.report on the ablation runs.}
 
 \section{Computational overhead of the inserted modules}
 \gentable{overhead}
-\todo{Explain why latency overhead exceeds FLOPs overhead on CPU (memory-bound element-wise operations), and the
-effect of the optimisations (pooled scan, batched directions).}
+
+Table~\ref{tab:overhead} compares each variant with yolov8n in the same process, taking turns, because two separate runs on a
+shared processor can differ by more than the effect we want to see. ECA and GC are almost free: their intervals include zero.
+The hybrid costs 9.9~ms, or 15\,\%, although it adds only 4\,\% of GFLOPs (8.65 to 8.99). Linear attention on its own costs
+more than the whole hybrid.
+
+Our reading is that the time goes into operations that GFLOPs do not describe well. The SS2D block computes exponentials,
+cumulative sums and products element by element and moves data between the image layout and the scan order, while a processor
+is at its best on convolutions. Our first version of the hybrid took 64\,\% more time than yolov8n. We then wrote the scan
+as matrix products on larger chunks (Chapter~\ref{ch:method}), ran the scan directions together in one batch and scanned P3 at
+half its resolution, and the overhead fell to 24\,\% in the same test. The 15\,\% of Table~\ref{tab:overhead} was measured
+later, on another machine, with the same code.
 
 \section{Occlusion and scale analysis}
 \gentable{occlusion_visdrone}
-\todo{Does global context help partially and heavily occluded vehicles, and small vehicles (AP$_S$)?}
+
+One reason to add global context was that the rest of the scene could help to find a partly hidden vehicle.
+Tables~\ref{tab:occ_visdrone} and~\ref{tab:occ_visdrone_testdev} do not show this. On test-dev the hybrid gains 0.7 points on
+vehicles that are not hidden (21.1 against 20.4), 0.3 points on partly hidden ones (10.2 against 9.9), and nothing on heavily
+hidden ones (1.0 for both). On val it is 0.3 points lower on partly hidden vehicles. So the small gain of the hybrid comes
+mostly from vehicles that are easy to see.
+
+Occlusion itself costs much more than any choice of model. For yolov8n on test-dev, AP falls from 20.4 without occlusion to 9.9
+with partial occlusion and 1.0 with heavy occlusion, and every model we trained stays between 0.9 and 1.1 in the last case.
+The P2 output is the only change that gains clearly on partly hidden vehicles on val (15.1 against 13.8), but on test-dev this
+shrinks to 0.2 points.
+
+The picture is similar for size. The blocks do not help small vehicles: AP$_S$ is 10.5 against 10.9 on val and 7.1 against 6.9
+on test-dev. A stride-4 output or a larger input does (Sections~\ref{sec:p2} and~\ref{sec:sizes}).
 
 \section{Parameter-efficient fine-tuning}
 \todo{Full fine-tuning vs frozen backbone vs LoRA ranks: AP vs trainable \% vs GPU-hours.}
@@ -158,8 +181,36 @@ effect of the optimisations (pooled scan, batched directions).}
 \gentable{robustness_visdrone}
 \genfigure{robustness_visdrone.pdf}{AP versus corruption severity (rain, fog, night).}{fig:robustness}
 \genfigure[0.9\linewidth]{corruptions_visdrone.jpg}{Examples of simulated conditions (columns: clean, severity 1, 3, 5).}{fig:corruptions}
-\todo{Real subsets (BDD100K, UA-DETRAC night/rain) vs synthetic: do they agree?}
+
+We added rain, fog and night effects of increasing strength to the val images and scored three trained models without any new
+training (Table~\ref{tab:rob_visdrone}). Over all conditions the AP of yolov8n falls from 22.1 to 13.8, so it keeps 62\,\% of
+its clean score. The hybrid keeps 63\,\% and yolo11n 63\,\%. These differences are too small to rank the models: the blocks
+make the detector neither more nor less sensitive to bad weather.
+
+The strength matters much more (Figure~\ref{fig:robustness}). At severity 1 yolov8n loses between 0.5 points (rain) and 3.3
+points (night). At severity 5 it keeps only 5.8 in rain, 7.4 in fog and 5.5 at night. None of the models saw such simulated images
+during training, so adding them to the training set is the first thing we would try.
+\todo{Real rain, fog and night images (BDD100K, UA-DETRAC weather subsets): compare with the synthetic ones.}
 
 \section{Discussion and limitations}
-\todo{Limits: short schedules on free GPUs, single seed for ablations, CPU latency as embedded proxy, synthetic
-weather realism, AI City label incompleteness.}
+
+The question of this thesis was whether blocks that see the whole image help a small detector in dense traffic, and at what
+cost. On VisDrone they help a little. The hybrids score 0.4 to 0.6 points above yolov8n on test-dev and the same on val. The
+trained hybrid does use its blocks, since switching them all off costs 1.8 points, but yolov8n reaches almost the same accuracy
+without them. The gain does not come from hidden or small vehicles, which is where we expected it.
+
+Resolution matters more. Going from 640 to 1024 pixels brings yolov8n from 18.2 to 22.7 on test-dev without new training. On
+a GPU this is almost free and the blocks add their 0.6 points on top. On a CPU both cost time, and the larger input gives more
+for the same time.
+
+These results have limits:
+\begin{itemize}
+  \item Each model was trained once. Differences of a few tenths of a point can come from the random seed.
+  \item The models are nano-size and were trained on free cloud GPUs at 640 pixels. Larger models or inputs may behave
+        differently.
+  \item We timed the models on cloud processors with four threads, not on a real mini PC or an embedded board.
+  \item Rain, fog and night are drawn on clear images. Real bad weather also changes the traffic and the camera image in ways
+        we do not simulate.
+  \item VisDrone is filmed from drones in Chinese cities. We have no images from Algerian roads, so we do not know how the
+        accuracy carries over.
+\end{itemize}

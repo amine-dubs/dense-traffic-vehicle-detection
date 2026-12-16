@@ -108,10 +108,10 @@ SIZES = "--data data/processed/visdrone/data.yaml --split test --sizes"
 CORE_OFF = "--off L18.GCBlock#0 L21.GCBlock#0"
 
 
-def _seed_lane(model, gpu):
+def _seed_lane(model, gpu, seeds=(1, 2)):
     """The steps one model goes through in `run_phase3b.sh seeds`."""
     steps = []
-    for k in (1, 2):
+    for k in seeds:
         run, res, dev = f"runs/visdrone_seed{k}", f"results/visdrone_seed{k}", f"results/visdrone_testdev_seed{k}/sizes"
         best = f"{run}/{model}/weights/best.pt"
         steps += [
@@ -141,6 +141,63 @@ def test_phase3b_seeds_trains_one_model_per_gpu(tmp_path):
     assert [c for c in calls if c[0] == "0"] == _seed_lane("yolov8n", "0")
     assert [c for c in calls if c[0] == "1"] == _seed_lane("yolov8n-hybrid", "1")
     assert len(calls) == len(_seed_lane("yolov8n", "0")) + len(_seed_lane("yolov8n-hybrid", "1"))
+
+
+def test_phase3b_trains_only_the_seeds_asked_for(tmp_path):
+    env = _stub_env(tmp_path, SEEDS="2")
+    subprocess.run([BASH, "scripts/run_phase3b.sh", "seeds"], cwd=tmp_path, env=env, check=True)
+    assert _recorded(tmp_path) == _seed_lane("yolov8n", "-", (2,)) + _seed_lane("yolov8n-hybrid", "-", (2,))
+
+
+def _model_lane(models, gpu, sizes):
+    """Seed-0 training, val score, test-dev score at 640 px and at every size, for each model of one GPU."""
+    steps, data = [], "--data data/processed/visdrone/data.yaml"
+    for m in models:
+        best = f"runs/visdrone/{m}/weights/best.pt"
+        steps += [
+            f"-m dtvd.train --model configs/models/{m}.yaml {data} --exp configs/experiments/gpu_t4.yaml "
+            f"--set name={m} project=runs/visdrone exist_ok=True",
+            f"-m dtvd.eval.coco --model {best} {data} --imgsz 640 --out results/visdrone/{m}_coco.json",
+            "-m dtvd.report --results results/visdrone --runs runs/visdrone",
+            f"-m dtvd.eval.coco --model {best} {data} --split test --out results/visdrone_testdev/{m}_coco.json",
+            f"-m dtvd.eval.sizes --model {best} --name {m} {data} --split test --sizes {sizes} "
+            f"--out results/visdrone_testdev/sizes/{m}.csv",
+        ]
+    return [(gpu, c) for c in steps]
+
+
+@pytest.mark.parametrize(
+    ("step", "lanes"),
+    [
+        ("ablations", (["yolov8n-eca", "yolov8n-gc"], ["yolov8n-linattn", "yolov8n-ssm"])),
+        ("yolov8s", (["yolov8s"], ["yolov8s-hybrid-core"])),
+    ],
+)
+def test_phase3b_trains_and_scores_the_models_of_a_step(tmp_path, step, lanes):
+    env = _stub_env(tmp_path, gpus=2)
+    subprocess.run([BASH, "scripts/run_phase3b.sh", step], cwd=tmp_path, env=env, check=True)
+    calls = _recorded(tmp_path)
+    for gpu, models in enumerate(lanes):
+        assert [c for c in calls if c[0] == str(gpu)] == _model_lane(models, str(gpu), "640 1024 1152 1280")
+    assert calls[-1][0] == "-" and calls[-1][1].startswith("-m dtvd.report --results results/visdrone_testdev")
+
+
+def test_phase3b_times_the_tier_models_in_one_session_after_the_yolov8s_runs(tmp_path):
+    """Times of different sessions differ by 10 to 20 %, so all the models compared are timed again together."""
+    env = _stub_env(tmp_path, gpus=2, SPEED_SIZES="640 1024")
+    subprocess.run([BASH, "scripts/run_phase3b.sh", "yolov8s"], cwd=tmp_path, env=env, check=True)
+    calls = _recorded(tmp_path)
+    timed = [c for c in calls if "dtvd.eval.profile" in c[1]]
+    names = ("yolov8n", "yolov8n-hybrid", "yolov8n-hybrid-core", "yolov8s", "yolov8s-hybrid-core")
+    models, out = " ".join(f"configs/models/{n}.yaml" for n in names), "--out results/visdrone_testdev/speed"
+    assert timed == [
+        ("-", f"-m dtvd.eval.profile {models} --imgsz 640 {out}/t4fp32_640.csv"),
+        ("-", f"-m dtvd.eval.profile {models} --imgsz 640 --half {out}/t4fp16_640.csv"),
+        ("-", f"-m dtvd.eval.profile {models} --imgsz 640 --device cpu --threads 4 --runs 20 {out}/cpu4_640.csv"),
+        ("-", f"-m dtvd.eval.profile {models} --imgsz 1024 --half {out}/t4fp16_1024.csv"),
+        ("-", f"-m dtvd.eval.profile {models} --imgsz 1024 --device cpu --threads 4 --runs 20 {out}/cpu4_1024.csv"),
+    ]
+    assert calls.index(timed[0]) > max(i for i, c in enumerate(calls) if c[0] != "-")  # nothing else is running
 
 
 def test_phase3b_uadetrac_scores_the_test_split_and_runs_in_turn_on_one_gpu(tmp_path):

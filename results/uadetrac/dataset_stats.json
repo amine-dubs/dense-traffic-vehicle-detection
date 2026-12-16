@@ -9,38 +9,40 @@
   "splits": {
     "test": {
       "images": 5625,
-      "boxes": 68401,
-      "boxes_per_image": 12.16,
+      "boxes": 63184,
+      "boxes_per_image": 11.23,
       "per_class": {
-        "car": 55557,
-        "van": 3891,
-        "bus": 7252,
-        "others": 1701
+        "car": 51483,
+        "van": 3535,
+        "bus": 6537,
+        "others": 1629
       },
       "per_scale": {
-        "large": 17608,
-        "medium": 45989,
-        "small": 4804
+        "large": 17259,
+        "medium": 43079,
+        "small": 2846
       }
     },
     "train": {
       "images": 8232,
-      "boxes": 62086,
-      "boxes_per_image": 7.54,
+      "boxes": 59170,
+      "boxes_per_image": 7.19,
       "per_class": {
-        "car": 52332,
-        "van": 5959,
-        "others": 385,
-        "bus": 3410
+        "car": 49908,
+        "van": 5598,
+        "others": 361,
+        "bus": 3303
       },
       "per_scale": {
-        "large": 14874,
-        "medium": 38828,
-        "small": 8384
+        "large": 14778,
+        "medium": 37573,
+        "small": 6819
       }
     }
   },
-  "dropped_annotations": {},
+  "dropped_annotations": {
+    "<ignored region>": 8133
+  },
   "condition_subsets": {
     "test_weather_sunny": 1199,
     "test_weather_cloudy": 1283,

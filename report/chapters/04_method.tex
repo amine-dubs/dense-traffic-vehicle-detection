@@ -1,14 +1,25 @@
 \chapter{Proposed method}\label{ch:method}
 
 \section{Overview}
-The proposed detector keeps a COCO-pretrained lightweight YOLO detector (YOLOv8n or YOLO11n) and \emph{inserts}
-global-context modules at chosen layers:
+We keep YOLOv8n with its COCO weights and \emph{insert} blocks that bring global context at chosen layers
+(Figure~\ref{fig:architecture}):
 \begin{itemize}
   \item a 2-D selective state space block (SS2D) after the backbone (stride 32), for long-range dependencies;
   \item an SS2D block on the stride-8 detection input (P3), which carries small vehicles;
-  \item context-aware Global Context (GC) blocks on every detection input.
+  \item a Global Context (GC) block on each of the three detection inputs (P3, P4 and P5).
 \end{itemize}
-\todo{Architecture figure (backbone, neck, inserted blocks, head).}
+The five blocks add 0.30 million parameters to the 3.14 million of YOLOv8n. The same specification file format also
+describes the other variants of Chapter~\ref{ch:experiments}: one block type only, other insertion points, a fourth
+detection output or another base detector.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{diagrams/architecture}}
+  \caption{The hybrid detector (yolov8n-hybrid). The sizes are for a $640\times640$ image. Each inserted block keeps the
+  size of its input, so the layers around it do not change. ``up $\times2$'' and ``conv, stride 2'' resize a map before it
+  is concatenated with the other input of the C2f layer.}
+  \label{fig:architecture}
+\end{figure}
 
 \section{Selective state space block (SS2D)}
 \paragraph{Selective SSM.} For a token sequence $x_1,\dots,x_L$ and each head, the hidden state
@@ -23,15 +34,35 @@ and the projections $B_t, C_t\in\R^N$ are computed from the input itself, which 
 
 \paragraph{Chunked computation (SSD).} Unrolling \eqref{eq:ssm} gives $Y = (L \circ C B^\top)\,X$ with
 $L_{ij}=\exp\big(\sum_{k=j+1}^{i}\Delta_k A\big)$ for $i\ge j$ and $0$ otherwise. We split the sequence into chunks of
-length $Q$:
-\begin{itemize}
-  \item inside a chunk, this quadratic form is evaluated with matrix multiplications;
-  \item between chunks, only the $L/Q$ chunk states are propagated.
-\end{itemize}
+length $Q$ (Algorithm~\ref{alg:ssd}). Inside a chunk, this quadratic form is computed with matrix multiplications. Between
+chunks, only the $L/Q$ chunk states are passed on.
+
+\begin{algorithm}[htbp]
+  \caption{Chunked selective scan, for one head and one scan direction}\label{alg:ssd}
+  \begin{algorithmic}[1]
+    \Require inputs $X\in\R^{L\times P}$ with rows $\Delta_t x_t$, log-decays $a_t=\Delta_t A\le 0$, projections
+             $B, C\in\R^{L\times N}$, chunk length $Q$
+    \Ensure outputs $Y\in\R^{L\times P}$ with rows $y_t=\h_t C_t$ of \eqref{eq:ssm}
+    \State split $X$, $a$, $B$ and $C$ into $M=\lceil L/Q\rceil$ chunks, with zeros added at the end
+    \For{each chunk $m=1,\dots,M$, all computed together}
+      \State $s_{m,i} \gets \sum_{k\le i} a_{m,k}$ \Comment{decay since the start of the chunk}
+      \State $E_{ij} \gets \exp(s_{m,i}-s_{m,j})$ for $i\ge j$, and $0$ otherwise
+      \State $Y_m \gets \big(E\circ C_m B_m^\top\big)\,X_m$ \Comment{effect of the chunk on itself}
+      \State $S_m \gets \sum_{j} \exp(s_{m,Q}-s_{m,j})\, X_{m,j}\, B_{m,j}^\top$ \Comment{state left by the chunk}
+    \EndFor
+    \For{each chunk $m=1,\dots,M$, all computed together}
+      \State $H_m \gets \sum_{n<m} \exp\big(\sum_{n<k<m} s_{k,Q}\big)\, S_n$ \Comment{state that enters the chunk}
+      \State $Y_{m,i} \gets Y_{m,i} + \exp(s_{m,i})\, H_m\, C_{m,i}$ \Comment{effect of the earlier chunks}
+    \EndFor
+    \State \Return $Y$ without the added rows
+  \end{algorithmic}
+\end{algorithm}
+
 The cost is $O(L\,Q + (L/Q)^2)$ instead of $O(L^2)$. It is close to linear at our input sizes: from 640 to 1280 pixels
 the number of tokens grows 4 times and the GFLOPs of the inserted blocks 4.5 times. Our implementation is pure PyTorch, so
-it runs on CPU and exports to ONNX. All scan directions are batched together; $Q=32$ and head dimension 64 were selected by CPU benchmarks.
-\todo{Algorithm box; cite the reference recurrence used in the unit tests.}
+it runs on CPU and exports to ONNX. We process all scan directions together in one batch. We chose $Q=32$ and 64 channels
+per head because they were the fastest on our CPU. A unit test computes \eqref{eq:ssm} step by step and checks that the
+algorithm gives the same output, for several lengths and chunk sizes.
 
 \paragraph{2-D scanning.} Feature maps are flattened along $K\in\{2,4\}$ scan orders (rows and columns, forward and
 backward, following VMamba~\cite{liu2024vmamba}). The $K$ outputs are summed, so every position receives context
@@ -46,9 +77,14 @@ residual path keeps full-resolution detail, and the scan sees $4\times$ fewer to
       = \frac{\big(\sum_m v_m \phi(k_m)^\top\big)\,\phi(q_n)}{\big(\sum_m \phi(k_m)\big)^\top \phi(q_n)} ,
 \end{equation}
 which costs $O(N d^2)$ instead of $O(N^2 d)$.
-\paragraph{Global Context block.} $c=\sum_j \mathrm{softmax}_j(w^\top x_j)\,x_j$ and
-$y_i = x_i + W_2\,\mathrm{ReLU}(\mathrm{LN}(W_1 c))$~\cite{cao2019gcnet}: scene-level context at negligible cost.
-ECA~\cite{wang2020eca}, SE~\cite{hu2018se} and CBAM~\cite{woo2018cbam} are evaluated as alternatives.
+\paragraph{Global Context block.} The block of GCNet~\cite{cao2019gcnet} makes one weighted average $c$ of the whole map
+and adds it to every position after two small layers:
+\begin{equation}
+  c=\sum_j \mathrm{softmax}_j(w^\top x_j)\,x_j, \qquad y_i = x_i + W_2\,\mathrm{ReLU}\big(\mathrm{LN}(W_1 c)\big) .
+\end{equation}
+The cost is low: three GC blocks add 2.6~ms to the 66.3~ms of YOLOv8n in Table~\ref{tab:overhead}.
+Our code also has ECA~\cite{wang2020eca}, SE~\cite{hu2018se} and CBAM~\cite{woo2018cbam} blocks that can be inserted in
+the same way.
 
 \section{Insertion without disturbing the pretrained detector}
 Each module $\mathcal{B}$ is attached after a layer through a forward hook, so no pretrained parameter is renamed.
@@ -56,13 +92,13 @@ It is wrapped in a zero-initialised gate~\cite{bachlechner2021rezero}:
 \begin{equation}
   y = x + \gamma \odot \big(\mathcal{B}(x) - x\big), \qquad \gamma\in\R^{C},\ \gamma_{\text{init}} = 0 .
 \end{equation}
-At initialisation the hybrid model is therefore \emph{exactly} the pretrained detector (verified by unit tests),
-which stabilises short fine-tuning runs. For efficiency, residual blocks are evaluated as $x+\gamma\odot\delta(x)$ and
+At the start, the hybrid model is therefore \emph{exactly} the pretrained detector, and unit tests check it. Training
+starts from what YOLOv8n already knows instead of from a detector disturbed by random layers. To save time, residual blocks are evaluated as $x+\gamma\odot\delta(x)$ and
 channel gates as $x\odot(1+\gamma\odot(w-1))$.
 
 \subsection{Optimizer settings for the inserted blocks}\label{sec:optim_groups}
 We train with the Ultralytics engine. With \texttt{optimizer: auto} it uses MuSGD for our 100-epoch runs, because they
-have more than 10\,000 iterations. MuSGD mixes SGD with Muon\todo{Add the Muon reference.}, which replaces the update
+have more than 10\,000 iterations. MuSGD mixes SGD with Muon~\cite{jordan2024muon}, which replaces the update
 of a weight matrix by an orthogonalised one. Ultralytics sends every 2-D or 4-D tensor to Muon, and it applies weight
 decay to every tensor that is not a bias or the weight of a PyTorch normalisation layer. Our gates $\gamma$ have shape
 $(1, C, 1, 1)$ and the SSM rates of SS2D have shape (directions, heads), so in the first runs they were handled like
@@ -84,7 +120,9 @@ the chosen layers, after batch normalisation and before the activation:
 where $D$ is a $k\times k$ convolution to $r$ channels and $U$ is a zero-initialised $1\times1$ convolution.
 After BN is folded into $W$, the adapter merges \emph{exactly} into the fused kernel ($U$ is $1\times1$), so it has no
 inference cost. The inserted modules and the final prediction convolutions also train.
-\todo{Report the trainable-parameter share (from the training logs).}
+With adapters of rank 8 on 18 convolutions of the neck, 0.40 of the 3.53 million parameters train (11~\%): 0.30
+million in the inserted blocks, 0.09 million in the adapters and 0.01 million in the prediction layers. Freezing only
+the backbone still trains 63~\% of the parameters.
 
 \section{Quantization}
 Models are exported to ONNX and quantized with static post-training quantization~\cite{jacob2018quant}:

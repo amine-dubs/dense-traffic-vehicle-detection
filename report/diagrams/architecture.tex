@@ -1,0 +1,52 @@
+% Architecture of yolov8n-hybrid (layers and sizes: configs/models/yolov8n-hybrid.yaml, input 640 x 640).
+\begin{tikzpicture}[
+    >={Stealth[length=2mm]}, font=\footnotesize, line width=0.6pt,
+    box/.style={draw, rounded corners=2pt, align=center, minimum width=23mm, minimum height=10mm, inner sep=2pt},
+    base/.style={box, draw=black!55, fill=black!5},
+    ours/.style={box, draw=ours, fill=ours!16, minimum width=17mm},
+    lab/.style={font=\scriptsize, text=black!65, align=center}]
+  \definecolor{ours}{HTML}{F47230}
+  % backbone, from the image down to stride 32
+  \node[base] (img) at (0,2.0) {Image\\$640\times640\times3$};
+  \node[base] (b3)  at (0,0)   {Backbone P3\\$80\times80\times64$};
+  \node[base] (b4)  at (0,-2.4) {Backbone P4\\$40\times40\times128$};
+  \node[base] (b5)  at (0,-4.8) {Backbone P5\\$20\times20\times256$};
+  % top-down path
+  \node[ours] (s5)  at (3.25,-4.8) {SS2D\\4 directions};
+  \node[base] (t4)  at (3.25,-2.4) {C2f\\$40\times40\times128$};
+  \node[base] (t3)  at (3.25,0)    {C2f\\$80\times80\times64$};
+  % detection inputs
+  \node[ours] (s3)  at (6.2,0)    {SS2D\\2 directions};
+  \node[base] (n4)  at (6.2,-2.4) {C2f\\$40\times40\times128$};
+  \node[base] (n5)  at (6.2,-4.8) {C2f\\$20\times20\times256$};
+  \node[ours] (g3)  at (9.0,0)    {GC};
+  \node[ours] (g4)  at (9.0,-2.4) {GC};
+  \node[ours] (g5)  at (9.0,-4.8) {GC};
+  \node[base, minimum width=19mm] (d3) at (11.7,0)    {Detect\\stride 8};
+  \node[base, minimum width=19mm] (d4) at (11.7,-2.4) {Detect\\stride 16};
+  \node[base, minimum width=19mm] (d5) at (11.7,-4.8) {Detect\\stride 32};
+  \draw[->] (img) -- (b3);
+  \draw[->] (b3) -- (b4);
+  \draw[->] (b4) -- (b5);
+  \draw[->] (b3) -- (t3);
+  \draw[->] (b4) -- (t4);
+  \draw[->] (b5) -- (s5);
+  \draw[->] (s5) -- node[lab, right] {up $\times2$} (t4);
+  \draw[->] (t4) -- node[lab, right] {up $\times2$} (t3);
+  \draw[->] (t3) -- (s3);
+  \draw[->] (s3) -- (g3);
+  \draw[->] (t4) -- (n4);
+  \draw[->] (n4) -- (g4);
+  \draw[->] (s5) -- (n5);
+  \draw[->] (n5) -- (g5);
+  \draw[->] (g3) -- (d3);
+  \draw[->] (g4) -- (d4);
+  \draw[->] (g5) -- (d5);
+  \draw[->] (g3.south) -- ++(0,-0.7) -| node[lab, above, pos=0.25] {conv, stride 2} (n4.north);
+  \draw[->] (g4.south) -- ++(0,-0.7) -| node[lab, above, pos=0.25] {conv, stride 2} (n5.north);
+  % legend
+  \node[base, minimum width=6mm, minimum height=4mm] (l1) at (3.3,1.95) {};
+  \node[anchor=west] at (l1.east) {pretrained YOLOv8n};
+  \node[ours, minimum width=6mm, minimum height=4mm] (l2) at (7.6,1.95) {};
+  \node[anchor=west] at (l2.east) {inserted block with its gate $\gamma$};
+\end{tikzpicture}

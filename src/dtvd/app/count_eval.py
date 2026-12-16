@@ -6,8 +6,9 @@
 For every test sequence, the vehicles of the annotations and the vehicles tracked by the prototype (detector + ByteTrack)
 cross the same line, and both are counted by the same rule: each vehicle once, when its centre crosses. The line is the
 same for all sequences (by default across the whole image at 60 % of its height), so it is not tuned to a camera.
-Ignored regions are painted grey and the vehicles in them left out, as in the converter. The true count uses all frames
-(25 per second); ``--step 2`` gives the prototype every second frame.
+Ignored regions are painted grey and the vehicles in them left out, as in the converter. Motorbikes and tricycles are
+not counted, because UA-DETRAC does not annotate them. The true count uses all frames (25 per second); ``--step 2``
+gives the prototype every second frame.
 
 Error: the sum over sequences and directions of |counted - true|, divided by the number of true crossings. One CSV row per
 sequence; sequences already in --out are skipped, so a cut run can be started again with the same command.
@@ -26,9 +27,14 @@ import cv2
 import numpy as np
 
 from ..data.uadetrac import H, W, _index_sequences, _is_test, _painted_mask, _painted_share, _xyxy
-from .analytics import VEHICLE_NAMES, LineCounter, parse_points
+from .analytics import LineCounter, parse_points
 
+ANNOTATED = {"car", "van", "bus", "truck", "others"}  # UA-DETRAC has no boxes for motorbikes and tricycles
 FIELDS = ["sequence", "weather", "frames", "true_in", "true_out", "counted_in", "counted_out", "ms_per_frame"]
+
+
+def class_ids(names: dict[int, str]) -> list[int]:
+    return [i for i, n in names.items() if n in ANNOTATED]
 
 
 def make_tracker(model: str, imgsz=640, conf=0.25, iou=0.7, tracker="bytetrack.yaml", device="auto"):
@@ -40,7 +46,7 @@ def make_tracker(model: str, imgsz=640, conf=0.25, iou=0.7, tracker="bytetrack.y
     yolo = YOLO(model, task="detect")
     names = yolo.names if isinstance(yolo.names, dict) else dict(enumerate(yolo.names))
     kw = dict(imgsz=imgsz, conf=conf, iou=iou, tracker=tracker, device=select_device(device), verbose=False)
-    kw["classes"] = [i for i, n in names.items() if n in VEHICLE_NAMES]
+    kw["classes"] = class_ids(names)
 
     def track(img):
         b = yolo.track(img, persist=True, **kw)[0].boxes

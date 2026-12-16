@@ -29,7 +29,8 @@ black -l 120 src tests
 | `src/dtvd/data/` | download, converters, `subset`, `visualize` |
 | `src/dtvd/eval/` | `coco` (accuracy), `profile` (efficiency), `corruptions` + `robustness`, `gates_off` (switch inserted blocks off), `sizes` (AP at several input sizes) |
 | `src/dtvd/export.py`, `report.py` | ONNX/INT8, comparison tables |
-| `src/dtvd/app/` | traffic prototype (tracking, counting, density, flow) |
+| `src/dtvd/app/` | traffic prototype (tracking, counting, density, flow); `count_eval`: its counting error on UA-DETRAC |
+| `notebooks/deploy_cpu.ipynb` | INT8 exports and example detections on a free CPU session |
 | `src/dtvd/thesis.py`, `report/` | generated LaTeX tables/figures + thesis skeleton (`report/README.md` rules) |
 | `scripts/run_benchmark.sh` | train and score a list of specs on one dataset (`SEED=1`: with another training seed) |
 | `scripts/run_phase3b.sh`, `notebooks/run_phase3b.ipynb` | the seed runs and the UA-DETRAC runs on Kaggle, one model per GPU |
@@ -61,6 +62,10 @@ black -l 120 src tests
 - Use the notation of `report/chapters/04_method.tex`.
 
 ## Known pitfalls (learned the hard way, do not reintroduce)
+- Ultralytics stops non-maximum suppression after 2 s + 0.05 s per image of the batch. On a slow CPU a large batch loses
+  detections without an error, so score on the CPU with batch 1.
+- In a notebook, `!command {NAME}` is filled in only if every brace of the line can be filled in. One other brace (for
+  example in a grep pattern) leaves the whole line as it is.
 - Ultralytics' `_setup_train` re-enables `requires_grad` on every non-`freeze` layer. PEFT freezing is
   re-applied in the `on_pretrain_routine_end` callback in `train.py`. Don't "simplify" this away.
 - Multi-GPU (DDP) rebuilds the trainer in new processes and `hybrid_spec` is not passed on, so the hybrid silently

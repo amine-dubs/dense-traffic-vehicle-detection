@@ -83,3 +83,11 @@ def test_frames_can_be_skipped_and_finished_sequences_are_kept(monkeypatch, raw,
     (again,) = count_eval.run("m.pt", raw, out, line="0,0.6,1,0.6", step=2)
     assert len(seen) == 3 and again == first  # read back from the file
     assert len(list(csv.DictReader(out.open()))) == 1
+
+
+def test_two_and_three_wheelers_are_not_counted():
+    """UA-DETRAC annotates cars, buses, vans and trucks only, so a motorbike that is counted would be a false error."""
+    names = {0: "car", 1: "van", 2: "truck", 3: "bus", 4: "motor", 5: "tricycle", 6: "awning-tricycle"}
+    assert count_eval.class_ids(names) == [0, 1, 2, 3]
+    assert count_eval.class_ids({0: "car", 1: "bus", 2: "van", 3: "others"}) == [0, 1, 2, 3]
+    assert count_eval.class_ids({2: "car", 3: "motorcycle", 5: "bus", 6: "train", 7: "truck"}) == [2, 5, 7]

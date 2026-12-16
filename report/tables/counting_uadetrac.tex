@@ -1,0 +1,23 @@
+\begin{table}[htbp]
+\centering\small
+\caption{Vehicles crossing the line in the UA-DETRAC test sequences, and vehicles counted by the prototype.}
+\label{tab:counting}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Model & Weather & Sequences & True & Counted & Error (\%) \\
+\midrule
+yolov8n-hybrid (ours) & all & 40 & 884 & 969 & 11.7 \\
+yolov8n-hybrid (ours) & cloudy & 11 & 274 & 293 & 6.9 \\
+yolov8n-hybrid (ours) & night & 12 & 220 & 233 & 8.6 \\
+yolov8n-hybrid (ours) & rainy & 9 & 65 & 98 & 53.8 \\
+yolov8n-hybrid (ours) & sunny & 8 & 325 & 345 & 9.2 \\
+yolov8n & all & 40 & 884 & 952 & 11.5 \\
+yolov8n & cloudy & 11 & 274 & 292 & 6.6 \\
+yolov8n & night & 12 & 220 & 230 & 11.8 \\
+yolov8n & rainy & 9 & 65 & 97 & 52.3 \\
+yolov8n & sunny & 8 & 325 & 333 & 7.4 \\
+\bottomrule
+\end{tabular}}
+\par\smallskip\footnotesize Error: sum over sequences and directions of the absolute difference between the two counts, divided by the true count.
+\end{table}

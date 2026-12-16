@@ -1,7 +1,7 @@
 \chapter{Deployment and prototype}\label{ch:deployment}
 
 \section{Quantization results}
-\gentable{quantization_visdrone}
+\gentable{quantization_visdrone_testdev}
 \todo{Size reduction, accuracy drop, latency gain; mixed vs full INT8.}
 
 \section{Traffic-monitoring prototype}
@@ -15,5 +15,30 @@ chains detection, ByteTrack tracking~\cite{zhang2022bytetrack} and three analyti
   \item \textbf{flow}: vehicles per minute over a sliding window.
 \end{itemize}
 Outputs are an annotated video, per-frame CSV, crossing events, a JSON summary and a timeline chart.
-\todo{Screenshot of the annotated video and the timeline figure from a real traffic video; end-to-end FPS on
-CPU and GPU; density-level calibration.}
+
+\genfigure[0.8\linewidth]{demo_frame.jpg}{The prototype on a UA-DETRAC video, with the hybrid detector: tracked vehicles, counting
+line and density level.}{fig:demo_frame}
+\genfigure[0.8\linewidth]{demo_timeline.png}{Vehicles in view, density and flow over the same video.}{fig:demo_timeline}
+
+\subsection*{Example}
+We ran the prototype on one UA-DETRAC sequence (MVI\_40701, 1130 frames, 45 seconds) with the detectors trained on VisDrone
+and no tuning for this camera. With the hybrid detector it counted 28 vehicles leaving: 23 cars, 2 vans, 2 motorbikes and one bus. Over
+the whole video it saw 37 vehicles at a time on average and 50 at most. It called the road dense or congested 97\,\% of the time. The
+density thresholds are still our first guesses. They have to be set for each camera.
+
+Detection took about 0.1 seconds per frame on 4 CPU threads. With video reading, tracking and drawing, the prototype handled 6 to 8
+frames per second. This is below real time for a 25 frames per second video, so on such a CPU it has to skip frames.
+
+\subsection*{Counting error}
+We compared the counts with the true tracks of the 40 test sequences of UA-DETRAC. The same virtual line crosses every image at
+60\,\% of its height. The true count uses every annotated track, and the prototype gets every second frame. A missed vehicle and an
+extra one in the same direction cancel out in this measure. Motorbikes and tricycles are left out because the dataset does not
+annotate them.
+
+\gentable{counting_uadetrac}
+
+Table~\ref{tab:counting} gives the result. The error is 11.5\,\% with yolov8n and 11.7\,\% with the hybrid, so the blocks do not
+improve the counts. Both count too many vehicles: 952 and 969 for 884 true crossings. The error stays between 6.6 and 11.8\,\% in cloudy,
+sunny and night videos, but it is above 50\,\% in rain. There are only 65 true crossings in the nine rainy videos, so this last number is
+not precise, but rain is clearly the weak point. The detectors were trained on drone images without any UA-DETRAC video. Training
+on street cameras is the next step to lower this error.

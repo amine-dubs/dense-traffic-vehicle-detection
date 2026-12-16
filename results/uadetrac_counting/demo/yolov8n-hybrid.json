@@ -1,0 +1,28 @@
+{
+  "model": "runs/visdrone/yolov8n-hybrid/weights/best.pt",
+  "source": "UA-DETRAC MVI_40701",
+  "frames": 1130,
+  "video_seconds": 45.16,
+  "crossings": {
+    "in": 0,
+    "out": 28
+  },
+  "crossings_per_class": {
+    "bus/out": 1,
+    "car/out": 23,
+    "motor/out": 2,
+    "van/out": 2
+  },
+  "mean_flow_per_min": 37.2,
+  "vehicles_in_view": {
+    "mean": 36.76,
+    "max": 50
+  },
+  "level_share": {
+    "dense": 0.405,
+    "congested": 0.565,
+    "moderate": 0.029
+  },
+  "model_ms_median": 97.37,
+  "end_to_end_fps": 8.34
+}

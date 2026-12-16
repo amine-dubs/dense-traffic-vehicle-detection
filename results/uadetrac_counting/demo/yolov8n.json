@@ -1,0 +1,29 @@
+{
+  "model": "runs/visdrone/yolov8n/weights/best.pt",
+  "source": "UA-DETRAC MVI_40701",
+  "frames": 1130,
+  "video_seconds": 45.16,
+  "crossings": {
+    "in": 1,
+    "out": 28
+  },
+  "crossings_per_class": {
+    "car/out": 23,
+    "motor/out": 2,
+    "truck/in": 1,
+    "truck/out": 1,
+    "van/out": 2
+  },
+  "mean_flow_per_min": 38.53,
+  "vehicles_in_view": {
+    "mean": 37.96,
+    "max": 55
+  },
+  "level_share": {
+    "dense": 0.455,
+    "congested": 0.523,
+    "moderate": 0.022
+  },
+  "model_ms_median": 85.93,
+  "end_to_end_fps": 5.78
+}
